@@ -579,8 +579,8 @@ noncomputable def Table.position (w h : Nat) (l : List (Bool × Nat)) (t : Table
     (t.find (Nat.mul w (Nat.add h 1)) (Nat.add mine next) mine opp next))
     l 0 0 (rows h 1 w)
 
-theorem position_holds {w h : Nat} {win : Bool} {p : Player} {l : List (Bool × Nat)} {t : Table}
-    (hf : t.position w h l = true) (ht : t.all (t.good w h win) = true) :
+theorem position_holds {w h k : Nat} {win : Bool} {p : Player} {l : List (Bool × Nat)} {t : Table}
+    (hf : t.position w h l = true) (ht : t.all (t.good w h win k) = true) :
     ¬(Board.empty.play p l).Four w h p.other ∧ Holds w h win p (Board.empty.play p l) := by
   obtain ⟨mine, opp, next, hs, hf⟩ := played_sound _ _ _ _ _ (shows_empty w h p) hf
   obtain ⟨h4, hf⟩ := both_iff.1 hf
@@ -606,8 +606,8 @@ def Fight (m : Nat) (x : Option Nat) (c : Nat) : Prop :=
   ¬(Board.empty.play .second (fightStart m x c)).Four (m + 3) 2 .first ∧
     Holds (m + 3) 2 true .second (Board.empty.play .second (fightStart m x c))
 
-theorem fight_of_table {m c w : Nat} {x : Option Nat} {t : Table} (hw : m + 3 = w)
-    (hf : t.position w 2 (fightStart m x c) = true) (ht : t.all (t.good w 2 true) = true) :
+theorem fight_of_table {m c w k : Nat} {x : Option Nat} {t : Table} (hw : m + 3 = w)
+    (hf : t.position w 2 (fightStart m x c) = true) (ht : t.all (t.good w 2 true k) = true) :
     Fight m x c := by
   subst hw
   exact position_holds (p := .second) hf ht
@@ -805,19 +805,5 @@ theorem second_wins_of_answers {w : Nat} (hw : 0 < w)
         exact hw'
   rw [secondWins_iff, ← empties_empty 2 w]
   exact hh
-
-/-- **On a board with two rows and 22 columns or more, the second player wins,** if they win three fights:
-in a window of 11 columns with the first disc of the game outside, and in windows of 12 and of 13 columns with
-the first disc in the last column. -/
-theorem second_wins_of_fights {w c₁ c₂ c₃ : Nat} (hw : 22 ≤ w) (h₁ : c₁ < 11) (h₂ : c₂ < 12) (h₃ : c₃ < 13)
-    (f₁ : Fight 11 none c₁) (f₂ : Fight 12 (some 11) c₂) (f₃ : Fight 13 (some 12) c₃) : SecondWins w 2 := by
-  refine second_wins_of_answers (by omega) fun a ha hhalf => ?_
-  by_cases e₁ : a = 11
-  · subst e₁
-    exact ⟨c₂, by omega, fight_holds f₂ h₂ ha (by omega) (.inr ⟨rfl, by omega⟩)⟩
-  · by_cases e₂ : a = 12
-    · subst e₂
-      exact ⟨c₃, by omega, fight_holds f₃ h₃ ha (by omega) (.inr ⟨rfl, by omega⟩)⟩
-    · exact ⟨c₁, by omega, fight_holds f₁ h₁ ha (by omega) (.inl ⟨rfl, by omega⟩)⟩
 
 end Connect4

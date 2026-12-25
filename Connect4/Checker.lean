@@ -9,8 +9,8 @@ the reply leads to a win, to another position of the table (or to its mirror ima
 where a *plan* settles the rest of the game.
 
 A plan is "answer on top": wherever the opponent drops a disc, drop yours on it. Then it's known who gets
-which cell, and one look at the two sets of cells tells how the game ends. A plan may except one pair
-of columns: the first time the opponent plays in one of them, answer in the other.
+which cell, and one look at the two sets of cells tells how the game ends. A plan may except some pairs
+of columns: the first time the opponent plays in one of the two, answer in the other.
 
 Lean's kernel runs the checker. It's written with `Bool.rec`, `Nat.rec` and `Table.rec` and the plain
 functions on `Nat`, because that is what the kernel is fast at.
@@ -62,27 +62,75 @@ long as the cell below is in `go`. -/
 noncomputable def lowers (go n x : Nat) : Nat :=
   Nat.rec (motive := fun _ => Nat → Nat) (fun x => x) (fun _ more x => x |. more ((x &. go) <<. 2)) n x
 
-/-- Opponent gets `theirs`, `p` gets `ours`: the opponent has no line, and `p` has one if we need it. -/
-noncomputable def settled (h : Nat) (win : Bool) (theirs ours : Nat) : Bool :=
-  both (Bool.not (four h theirs)) (pick win (four h ours) true)
+/-! A plan can have pairs of columns: the first disc in one of them is answered in the other. They're written
+down as a number `q`, with ten bits for each pair, five for each of its columns, and `0` at the end. -/
 
-/-- Does the plan work, with the opponent to move? `a` and `b` are the landing cells of the two excepted
-columns, or both `0` if there are none. A column where `p` completes a line goes no further. -/
-noncomputable def plan (w h : Nat) (win : Bool) (mine opp next a b : Nat) : Bool :=
+/-- Go through the pairs in `q`, at most `n`. If the columns are all different and none of them is full, go on with
+the set of their landing cells. -/
+noncomputable def withPairs (h next n : Nat) : Nat → Nat → (Nat → Bool) → Bool :=
+  Nat.rec (motive := fun _ => Nat → Nat → (Nat → Bool) → Bool) (fun _ cells k => k cells)
+    (fun _ more q cells k => pick (Nat.beq q 0) (k cells) <|
+      let a := landing h next (Nat.mod q 32)
+      let b := landing h next (Nat.mod (Nat.div q 32) 32)
+      both (some? a) <| both (some? b) <|
+      both (Nat.beq (cells &. a) 0) <| both (Nat.beq ((cells |. a) &. b) 0) <|
+      more (Nat.div q 1024) ((cells |. a) |. b) k) n
+
+/-- The first cells of the lines of four in `x`, in the direction `d`. -/
+noncomputable def linesIn (d x : Nat) : Nat :=
+  let y := x &. (x >>. d)
+  y &. (y >>. Nat.add d d)
+
+/-- The first cells of all lines of four through a cell of `x`, in the direction `d`. -/
+noncomputable def linesAt (d x : Nat) : Nat :=
+  let y := x |. (x >>. d)
+  y |. (y >>. Nat.add d d)
+
+/-- Does each of these lines, in the direction `d`, contain both cells of a pair? `s` has their first cells. -/
+noncomputable def blocked (h next d n : Nat) : Nat → Nat → Bool :=
+  Nat.rec (motive := fun _ => Nat → Nat → Bool) (fun _ s => Nat.beq s 0)
+    (fun _ more q s => pick (Nat.beq s 0) true <| pick (Nat.beq q 0) false <|
+      let a := linesAt d (landing h next (Nat.mod q 32))
+      let b := linesAt d (landing h next (Nat.mod (Nat.div q 32) 32))
+      more (Nat.div q 1024) (s ^. (s &. (a &. b)))) n
+
+/-- Does the plan with the pairs in `q` work, with the opponent to move? The opponent gets the cells `low` for sure
+and one cell of each pair, so there may be no line without a whole pair in it. `p` gets the cells above `low` and
+the other cell of each pair. If `p` has to win, that gives a line, or either cell of the first pair does. A column
+where `p` completes a line goes no further. -/
+noncomputable def plan (w h : Nat) (win : Bool) (mine opp next q : Nat) : Bool :=
+  withPairs h next (Nat.succ w) q 0 fun cells =>
   let go := rows h (Nat.sub h 2) w
   let go := go ^. (go &. (winning h mine >>. 1))
-  let low := lowers go (Nat.div (Nat.sub h 1) 2) (after (after next a) b &. rows h h w)
+  let low := lowers go (Nat.div (Nat.sub h 1) 2) (after next cells &. rows h h w)
   let top := rows h (Nat.sub h 1) w
+  let theirs := (opp |. cells) |. low
+  let ours := mine |. (low <<. 1)
   both (Nat.beq (low |. top) top) <|
   both (Nat.beq (low &. (low <<. 1)) 0) <|
-  both (settled h win (opp |. a |. low) (mine |. b |. (low <<. 1)))
-    (settled h win (opp |. b |. low) (mine |. a |. (low <<. 1)))
+  both (Bool.not (hit 1 theirs)) <|
+  both (blocked h next (Nat.add h 1) (Nat.succ w) q (linesIn (Nat.add h 1) theirs)) <|
+  both (blocked h next (Nat.add h 2) (Nat.succ w) q (linesIn (Nat.add h 2) theirs)) <|
+  both (blocked h next h (Nat.succ w) q (linesIn h theirs)) <|
+  pick win (pick (four h ours) true <| both (some? q) <|
+    both (four h (ours |. landing h next (Nat.mod q 32)))
+      (four h (ours |. landing h next (Nat.mod (Nat.div q 32) 32)))) true
+
+/-- Can the opponent not win any more, whatever the number of cells left? Each line that's still open for them
+has to contain a whole pair, for the pairs in `q`. -/
+noncomputable def safe (w h : Nat) (mine next q : Nat) : Bool :=
+  withPairs h next (Nat.succ w) q 0 fun _ =>
+  let theirs := rows h h w ^. mine
+  both (Bool.not (hit 1 theirs)) <|
+  both (blocked h next (Nat.add h 1) (Nat.succ w) q (linesIn (Nat.add h 1) theirs)) <|
+  both (blocked h next (Nat.add h 2) (Nat.succ w) q (linesIn (Nat.add h 2) theirs))
+    (blocked h next h (Nat.succ w) q (linesIn h theirs))
 
 /-! ## Tables -/
 
 /-- A search tree of positions. An entry is one number that holds four: `mine`, `opp` and `next` with `n` bits
-each, where `n` is `w * (h + 1)`, and above them the replies, with 18 bits for each column the opponent may
-play: 5 for the column of the reply, 3 for its kind, and 5 for each of two excepted columns. -/
+each, where `n` is `w * (h + 1)`, and above them the replies, with `k` bits for each column the opponent may
+play: 5 for the column of the reply, 3 for its kind, and the rest for the pairs of a plan. -/
 inductive Table where
   | entry (x : Nat)
   | split (left : Table) (key : Nat) (right : Table)
@@ -112,8 +160,8 @@ noncomputable def mirror (h w x : Nat) : Nat := mirrorOnto h w x 0
 
 /-- Is the reply `q` good? The opponent has just moved, so it's `p`'s turn.
 Kinds of replies: `0` leads into the table, `1` leads to the mirror image of a position in the table,
-`2` leads to a position with a plan, and after `3` the opponent can't complete a line any more, even
-with all the cells that are left. -/
+`2` leads to a position with a plan, and `3` to one where the opponent can't win any more, because `p` can block
+every line that's left. -/
 noncomputable def replyOK (w h : Nat) (win : Bool) (t : Table) (mine opp next q : Nat) : Bool :=
   let n := Nat.mul w (Nat.add h 1)
   let m := landing h next (Nat.mod q 32)
@@ -126,14 +174,8 @@ noncomputable def replyOK (w h : Nat) (win : Bool) (t : Table) (mine opp next q 
        let mn := mirror h w next'
        both (some? m) (t.find n (Nat.add mm mn) mm (mirror h w opp) mn))
       (fun k _ => Nat.rec (motive := fun _ => Bool)
-        (let ca := Nat.mod (Nat.div q 256) 32
-         let cb := Nat.div q 8192
-         let a := landing h next' ca
-         let b := landing h next' cb
-         both (some? m) <|
-         both (pick (Nat.beq a 0) (Nat.beq b 0) (both (some? b) (Bool.not (Nat.beq ca cb)))) <|
-         plan w h win mine' opp next' a b)
-        (fun _ _ => both (some? m) (both (Bool.not win) (Bool.not (four h (rows h h w ^. mine'))))) k) k)
+        (both (some? m) (plan w h win mine' opp next' (Nat.div q 256)))
+        (fun _ _ => both (some? m) (both (Bool.not win) (safe w h mine' next' (Nat.div q 256)))) k) k)
     (Nat.mod (Nat.div q 32) 8)
 
 /-- Does `f` hold for each column? -/
@@ -142,7 +184,7 @@ noncomputable def columns (f : Nat → Bool) (w : Nat) : Bool :=
 
 /-- Check one position of the table: the opponent can't win at once, and for each of their moves `p`
 wins at once or has a good reply. -/
-noncomputable def entryOK (w h : Nat) (win : Bool) (t : Table) (mine opp next replies : Nat) : Bool :=
+noncomputable def entryOK (w h : Nat) (win : Bool) (k : Nat) (t : Table) (mine opp next replies : Nat) : Bool :=
   let board := rows h h w
   let wins := winning h mine &. board
   both (Nat.beq (winning h opp &. board &. next) 0) <|
@@ -153,12 +195,12 @@ noncomputable def entryOK (w h : Nat) (win : Bool) (t : Table) (mine opp next re
     let next' := after next m
     pick (some? (wins &. next')) true <|
     replyOK w h win t mine (opp |. m) next'
-      (Nat.mod (replies >>. (Nat.mul 18 c)) 262144)) w
+      (Nat.mod (replies >>. (Nat.mul k c)) (Nat.pow 2 k))) w
 
 /-- Check one entry of the table `t`. The table is good if all its entries are. -/
-noncomputable def Table.good (w h : Nat) (win : Bool) (t : Table) (x : Nat) : Bool :=
+noncomputable def Table.good (w h : Nat) (win : Bool) (k : Nat) (t : Table) (x : Nat) : Bool :=
   let n := Nat.mul w (Nat.add h 1)
-  entryOK w h win t (field n x 0) (field n x 1) (field n x 2) (x >>. Nat.mul n 3)
+  entryOK w h win k t (field n x 0) (field n x 1) (field n x 2) (x >>. Nat.mul n 3)
 
 /-- Does `t` have the position after the first player's disc in column `c`? -/
 noncomputable def Table.first (w h c : Nat) (t : Table) : Bool :=

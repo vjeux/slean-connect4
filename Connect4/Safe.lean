@@ -79,11 +79,6 @@ structure Safe (w h : Nat) (p : Player) (b : Board) : Prop where
   blocked : ∀ (s : Slope) (c r : Nat), (∀ i, i < 4 → c + i < w ∧ s.row r i < h) →
     (∃ i, i < 4 ∧ Loose w h b p.other (c + i) (s.row r i)) → ∃ i, i < 4 ∧ b.Has p (c + i) (s.row r i)
 
-theorem not_has_both {b : Board} {p : Player} {c r : Nat} (h₁ : b.Has p c r) : ¬b.Has p.other c r := by
-  intro h₂
-  have := h₁.symm.trans h₂
-  simp [p.ne_other] at this
-
 /-- In a safe position, no move of the opponent wins. -/
 theorem Safe.quiet {w h : Nat} {p : Player} {b : Board} {c : Nat} (hs : Safe w h p b)
     (hp : ¬b.Four w h p) (hq : ¬b.Four w h p.other) (hc : b.Legal w h c) :

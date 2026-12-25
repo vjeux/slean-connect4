@@ -116,8 +116,9 @@ def proveTable (base : Name) (n : Nat) (entries : Array Entry) (replies : Array 
   return (table, first, all)
 
 /-- Prove that a player has a strategy. The result is the column of the first disc, the table, a proof that
-it has the start of the game, and a proof that all its entries are good. -/
-def Goal.prove (g : Goal) (file : Option String) : MetaM (Expr × Expr × Expr × Expr) := do
+it has the start of the game, and a proof that all its entries are good. After the column comes the number of bits
+of a reply. -/
+def Goal.prove (g : Goal) (file : Option String) : MetaM (Expr × Expr × Expr × Expr × Expr) := do
   let text ← g.getStrategy file
   let r := if g.up then readTall g.w g.h g.first text else read g.w g.h g.win g.first text
   let (es, replies, column) ← match r with
@@ -127,6 +128,7 @@ def Goal.prove (g : Goal) (file : Option String) : MetaM (Expr × Expr × Expr �
   let w := mkRawNatLit g.w
   let h := mkRawNatLit g.h
   let H := mkRawNatLit (g.h + 3)
+  let bits := mkRawNatLit (replyBits (.of g.w g.h))
   let start := fun table => match g.up, g.first with
     | true, true => mkAppN (.const ``Table.firstTall []) #[w, h, H, column, table]
     | true, false => mkAppN (.const ``Table.secondTall []) #[w, H, table]
@@ -134,14 +136,14 @@ def Goal.prove (g : Goal) (file : Option String) : MetaM (Expr × Expr × Expr �
     | false, false => mkAppN (.const ``Table.second []) #[w, h, table]
   let good := fun table =>
     if g.up then mkAppN (.const ``Table.goodTall []) #[w, h, H, table]
-    else mkAppN (.const ``Table.good []) #[w, h, toExpr g.win, table]
-  return (column, ← proveTable (if g.first then `first else `second) (g.w * ((if g.up then g.h + 3 else g.h) + 1))
+    else mkAppN (.const ``Table.good []) #[w, h, toExpr g.win, bits, table]
+  return (column, bits, ← proveTable (if g.first then `first else `second) (g.w * ((if g.up then g.h + 3 else g.h) + 1))
     es replies start good)
 
 /-- Prove `Fight m x c` with a strategy from a file, or by looking for one. The result is the width of the
-small board, the table and the proofs. -/
+small board, the number of bits of a reply, the table and the proofs. -/
 def proveFight (m : Nat) (x : Option Nat) (c : Nat) (discs : Expr) (file : Option String) :
-    MetaM (Expr × Expr × Expr × Expr) := do
+    MetaM (Expr × Expr × Expr × Expr × Expr) := do
   if m < 4 || m > 18 then throwError "the window has to have 4 to 18 columns"
   let s := windowSize m
   let start := windowStart m x c
@@ -159,9 +161,9 @@ def proveFight (m : Nat) (x : Option Nat) (c : Nat) (discs : Expr) (file : Optio
     | .error e => throwError "this is no strategy: {e}"
   let w := mkRawNatLit (m + 3)
   let h := mkRawNatLit 2
-  return (w, ← proveTable `fight ((m + 3) * 3) es replies
+  return (w, mkRawNatLit (replyBits s), ← proveTable `fight ((m + 3) * 3) es replies
     (fun table => mkAppN (.const ``Table.position []) #[w, h, discs, table])
-    (fun table => mkAppN (.const ``Table.good []) #[w, h, toExpr true, table]))
+    (fun table => mkAppN (.const ``Table.good []) #[w, h, toExpr true, mkRawNatLit (replyBits s), table]))
 
 /-- `by connect4` proves who wins on a board of a given size. `by connect4 "file"` takes the strategy from
 a file; for a draw there are two strategies and two files. -/
@@ -188,47 +190,47 @@ syntax (name := connect4) "connect4" (ppSpace str)* : tactic
   match type.getAppFnArgs with
   | (``FirstWins, #[w, h]) =>
     need 1
-    let (c, t, hf, ht) ← Goal.prove { w := ← size w, h := ← size h, first := true, win := true } files[0]?
-    goal.assign (mkAppN (.const ``firstWins_of_table []) #[w, h, c, t, hf, ht])
+    let (c, k, t, hf, ht) ← Goal.prove { w := ← size w, h := ← size h, first := true, win := true } files[0]?
+    goal.assign (mkAppN (.const ``firstWins_of_table []) #[w, h, c, k, t, hf, ht])
   | (``SecondWins, #[w, h]) =>
     need 1
-    let (_, t, hf, ht) ← Goal.prove { w := ← size w, h := ← size h, first := false, win := true } files[0]?
-    goal.assign (mkAppN (.const ``secondWins_of_table []) #[w, h, t, hf, ht])
+    let (_, k, t, hf, ht) ← Goal.prove { w := ← size w, h := ← size h, first := false, win := true } files[0]?
+    goal.assign (mkAppN (.const ``secondWins_of_table []) #[w, h, k, t, hf, ht])
   | (``Draw, #[w, h]) =>
     need 2
-    let (c, t₁, h₁, ht₁) ← Goal.prove { w := ← size w, h := ← size h, first := true } files[0]?
-    let (_, t₂, h₂, ht₂) ← Goal.prove { w := ← size w, h := ← size h, first := false } files[1]?
-    goal.assign (mkAppN (.const ``draw_of_tables []) #[w, h, c, t₁, t₂, h₁, ht₁, h₂, ht₂])
+    let (c, k, t₁, h₁, ht₁) ← Goal.prove { w := ← size w, h := ← size h, first := true } files[0]?
+    let (_, k', t₂, h₂, ht₂) ← Goal.prove { w := ← size w, h := ← size h, first := false } files[1]?
+    goal.assign (mkAppN (.const ``draw_of_tables []) #[w, h, c, k, k', t₁, t₂, h₁, ht₁, h₂, ht₂])
   | (``Fight, #[m, x, c]) =>
     need 1
     let first ← match (← whnfR x).getAppFnArgs with
       | (``Option.none, _) => pure none
       | (``Option.some, #[_, x]) => some <$> size x
       | _ => throwError "the column of the first disc has to be `none` or `some` numeral"
-    let (w, t, hf, ht) ← proveFight (← size m) first (← size c) (mkApp3 (.const ``fightStart []) m x c) files[0]?
-    goal.assign (mkAppN (.const ``fight_of_table []) #[m, c, w, x, t, ← mkEqRefl w, hf, ht])
+    let (w, k, t, hf, ht) ← proveFight (← size m) first (← size c) (mkApp3 (.const ``fightStart []) m x c) files[0]?
+    goal.assign (mkAppN (.const ``fight_of_table []) #[m, c, w, k, x, t, ← mkEqRefl w, hf, ht])
   | (``Not, #[e]) =>
     need 1
     match e.getAppFnArgs with
     | (``FirstWins, #[w, h]) =>
       if let some n := (← instantiateMVars h).nat? then
-        let (_, t, hf, ht) ← Goal.prove { w := ← size w, h := n, first := false } files[0]?
-        goal.assign (mkAppN (.const ``not_firstWins_of_table []) #[w, h, t, hf, ht])
+        let (_, k, t, hf, ht) ← Goal.prove { w := ← size w, h := n, first := false } files[0]?
+        goal.assign (mkAppN (.const ``not_firstWins_of_table []) #[w, h, k, t, hf, ht])
         IO.setNumHeartbeats heartbeats
         return
       let (k, j) ← tall h
-      let (_, t, hf, ht) ← Goal.prove { w := ← size w, h := k, up := true, first := false } files[0]?
+      let (_, _, t, hf, ht) ← Goal.prove { w := ← size w, h := k, up := true, first := false } files[0]?
       let H := mkRawNatLit (k + 3)
       goal.assign (mkAppN (.const ``not_firstWins_of_tall [])
         #[w, mkNatLit k, H, t, ← mkEqRefl H, ← mkDecideProof (← mkLe (mkNatLit 2) (mkNatLit k)), hf, ht, j])
     | (``SecondWins, #[w, h]) =>
       if let some n := (← instantiateMVars h).nat? then
-        let (c, t, hf, ht) ← Goal.prove { w := ← size w, h := n, first := true } files[0]?
-        goal.assign (mkAppN (.const ``not_secondWins_of_table []) #[w, h, c, t, hf, ht])
+        let (c, k, t, hf, ht) ← Goal.prove { w := ← size w, h := n, first := true } files[0]?
+        goal.assign (mkAppN (.const ``not_secondWins_of_table []) #[w, h, c, k, t, hf, ht])
         IO.setNumHeartbeats heartbeats
         return
       let (k, j) ← tall h
-      let (c, t, hf, ht) ← Goal.prove { w := ← size w, h := k, up := true, first := true } files[0]?
+      let (c, _, t, hf, ht) ← Goal.prove { w := ← size w, h := k, up := true, first := true } files[0]?
       let H := mkRawNatLit (k + 3)
       goal.assign (mkAppN (.const ``not_secondWins_of_tall [])
         #[w, mkNatLit k, H, c, t, ← mkEqRefl H, ← mkDecideProof (← mkLe (mkNatLit 2) (mkNatLit k)), hf, ht, j])

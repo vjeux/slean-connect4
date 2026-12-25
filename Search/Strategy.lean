@@ -42,6 +42,9 @@ def Met.has (l : Met) (mine next : UInt64) : Bool := l.index.contains (mine + ne
 def Met.add (l : Met) (mine opp next : UInt64) : Met :=
   ⟨l.entries.push ⟨mine, opp, next⟩, l.index.insert (mine + next)⟩
 
+/-- How many bits a reply takes. -/
+def replyBits (s : Size) : Nat := 8 + 10 * (s.w / 2)
+
 /-- Go through the positions in order. For each move of the opponent that has to be answered, `pick`
 says in which column. The result is the list of positions and, for each, the replies in the form in which
 the checker wants them. -/
@@ -73,13 +76,13 @@ where
       let mine' := mine ||| r
       let next' := next' + r
       let (l, q) := match settled s win mine' opp' next' with
-        | .dead => (l, d + 32 * 3)
-        | .plan a b => (l, d + 32 * 2 + 256 * a + 8192 * b)
+        | .block q => (l, d + 32 * 3 + 256 * q)
+        | .plan q => (l, d + 32 * 2 + 256 * q)
         | .no =>
           if l.has mine' next' then (l, d)
           else if l.has (mirror s mine') (mirror s next') then (l, d + 32)
           else (l.add mine' opp' next', d)
-      answers mine opp next wins (c + 1) l (code + q <<< (18 * c)) st
+      answers mine opp next wins (c + 1) l (code + q <<< (replyBits s * c)) st
 
 /-! ## Writing a strategy -/
 

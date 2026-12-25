@@ -113,11 +113,10 @@ theorem has_drop {b : Board} {p q : Player} {c c' r : Nat} :
 
 /-! ## Lines of four -/
 
-/-- If every disc of `p` is in `x`, then `p`'s lines of four are lines in `x`. -/
-theorem four_of_board {w h : Nat} {b : Board} {p : Player} {x : Nat}
-    (hx : ∀ c r, b.Has p c r → x.testBit (bit h c r) = true) (h4 : b.Four w h p) :
-    four h x = true := by
-  rw [four_iff]
+/-- A line of four is four bits with the same distance between neighbours. -/
+theorem line_of_board {w h : Nat} {b : Board} {p : Player} {P : Nat → Prop}
+    (hx : ∀ c r, b.Has p c r → P (bit h c r)) (h4 : b.Four w h p) :
+    ∃ d i, IsStep h d ∧ P i ∧ P (i + d) ∧ P (i + 2 * d) ∧ P (i + 3 * d) := by
   obtain ⟨c, _, r, _, h4 | h4 | h4 | h4⟩ := h4
   · refine ⟨h + 1, bit h c r, .inr (.inl rfl), hx _ _ (h4 0 (by omega)), ?_, ?_, ?_⟩
     · rw [← bit_right]; exact hx _ _ (h4 1 (by omega))
@@ -147,6 +146,12 @@ theorem four_of_board {w h : Nat} {b : Board} {p : Player} {x : Nat}
     · rw [show bit h c (r + 3) + 3 * h = bit h (c + 3) r by
         rw [bit_right, bit_right, bit_right, bit_up, bit_up, bit_up]; omega]
       exact hx _ _ (h4 3 (by omega))
+
+/-- If every disc of `p` is in `x`, then `p`'s lines of four are lines in `x`. -/
+theorem four_of_board {w h : Nat} {b : Board} {p : Player} {x : Nat}
+    (hx : ∀ c r, b.Has p c r → x.testBit (bit h c r) = true) (h4 : b.Four w h p) :
+    four h x = true :=
+  four_iff.2 (line_of_board hx h4)
 
 /-- If `x` holds only discs of `p`, then the lines of four in `x` are `p`'s. Columns take `n + 1` bits here,
 and `n` can be another number than the height of the board. -/

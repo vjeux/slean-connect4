@@ -57,50 +57,161 @@ def Size.of (w h : Nat) : Size :=
   ((x <<< 1) &&& (x <<< 2) &&& (x <<< 3)) ||| completes (s.h' + 1) x ||| completes (s.h' + 2) x |||
     completes s.h' x
 
-/-! ## Plans -/
+/-! ## Plans
 
-/-- How `p` settles a position: not at all, because the opponent can't complete a line any more, or by
-answering on top, except in the columns of the two landing cells `a` and `b`. -/
+See `Connect4/Checker.lean` for what a plan is. If a column would leave the last cell to the opponent, it has to be
+in a pair. One or two other columns can be in a pair, too, if they stop below a cell that wins for `p`. -/
+
+/-- How `p` settles a position: not at all, by blocking every line that's left, or with a plan. The number has the
+pairs, in the form in which the checker wants them. -/
 inductive Settled where
   | no
-  | dead
-  | plan (a b : Nat)
+  | block (pairs : Nat)
+  | plan (pairs : Nat)
   deriving Repr, BEq
 
 partial def lowers (go : UInt64) (x low : UInt64) : UInt64 :=
   let x := (x &&& go) <<< 2
   if x == 0 then low else lowers go x (low ||| x)
 
-/-- Does answering on top work, if `a` and `b` are the landing cells of the excepted columns? -/
-@[inline] def works (s : Size) (win : Bool) (go mine opp next a b : UInt64) : Bool :=
-  let start := (next + a + b) &&& s.board
-  let low := lowers go start start
-  low &&& s.top == 0 &&
-  !four s (opp ||| a ||| low) && (!win || four s (mine ||| b ||| (low <<< 1))) &&
-  (a == 0 || (!four s (opp ||| b ||| low) && (!win || four s (mine ||| a ||| (low <<< 1)))))
-
 /-- The landing cell of a column, as long as it isn't full. -/
 @[inline] def landing (s : Size) (next : UInt64) (c : Nat) : UInt64 :=
   next &&& (s.column <<< (c * (s.h + 1)).toUInt64)
 
-def settledBy (s : Size) (win : Bool) (go mine opp next : UInt64) (a b : Nat) : Settled :=
-  if a + 1 < s.w then
-    if b < s.w then
-      let x := landing s next a
-      let y := landing s next b
-      if x != 0 && y != 0 && works s win go mine opp next x y then .plan a b
-      else settledBy s win go mine opp next a (b + 1)
-    else settledBy s win go mine opp next (a + 1) (a + 2)
-  else .no
-termination_by (s.w - a, s.w - b)
+/-- Columns for the pairs: the landing cell, and the number of the column. -/
+abbrev Cells := Array (UInt64 × Nat)
+
+/-- All lines of four in `x`, each as a set of cells. `none` if there are more than 48. -/
+def linesOf (s : Size) (x : UInt64) : Option (Array UInt64) := Id.run do
+  let mut ls := #[]
+  for d in [1, s.h' + 1, s.h' + 2, s.h'] do
+    let y := x &&& (x >>> d)
+    let mut a := y &&& (y >>> (d + d))
+    while a != 0 do
+      let b := a &&& (0 - a)
+      a := a ^^^ b
+      if ls.size ≥ 48 then return none
+      let two := b ||| (b <<< d)
+      ls := ls.push (two ||| (two <<< (d + d)))
+  return some ls
+
+/-- Choose pairs such that each line contains one. `pairs` has those that are chosen already, as places in
+`cells`, and `used` their columns. The number is how often this may still look. -/
+partial def cover (cells : Cells) (ls : Array UInt64) (used : UInt64) (pairs : Array (Nat × Nat)) (left : Nat) :
+    Nat × Option (Array (Nat × Nat)) := Id.run do
+  if left == 0 then return (0, none)
+  let mut left := left - 1
+  for l in ls do
+    if !pairs.any fun (a, b) => ((cells[a]!.1 ||| cells[b]!.1) &&& (l ^^^ (0 - 1))) == 0 then
+      for a in [0:cells.size] do
+        if (used >>> a.toUInt64) &&& 1 == 0 && cells[a]!.1 &&& l != 0 then
+          for b in [a + 1:cells.size] do
+            if (used >>> b.toUInt64) &&& 1 == 0 && cells[b]!.1 &&& l != 0 then
+              let used := used ||| (1 <<< a.toUInt64) ||| (1 <<< b.toUInt64)
+              let (left', r) := cover cells ls used (pairs.push (a, b)) left
+              left := left'
+              if r.isSome then return (left, r)
+      return (left, none)
+  return (left, some pairs)
+
+/-- The pairs as a number. -/
+def writePairs (cells : Cells) (pairs : Array (Nat × Nat)) : Nat :=
+  pairs.foldr (init := 0) fun (a, b) q => 1024 * q + 32 * cells[b]!.2 + cells[a]!.2
+
+/-- Pair up the columns that are left. -/
+def pairRest (cells : Cells) (pairs : Array (Nat × Nat)) : Array (Nat × Nat) := Id.run do
+  let mut pairs := pairs
+  let mut rest : Option Nat := none
+  for i in [0:cells.size] do
+    if !pairs.any fun (a, b) => a == i || b == i then
+      match rest with
+      | none => rest := some i
+      | some j =>
+        pairs := pairs.push (j, i)
+        rest := none
+  return pairs
+
+/-- Can `p` block every line that the opponent still could get, with pairs of landing cells? -/
+def blockAll (s : Size) (mine next : UInt64) : Option Nat := Id.run do
+  let theirs := s.board ^^^ mine
+  if hit 1 theirs then return none
+  let some ls := linesOf s theirs | return none
+  let mut cells : Cells := #[]
+  for c in [0:s.w] do
+    let a := landing s next c
+    if a != 0 then cells := cells.push (a, c)
+  return (cover cells ls 0 #[] 400).2.map (writePairs cells)
+
+/-- Is there a plan where exactly these columns are in pairs? `low` is what the opponent gets for sure. -/
+def pairUp (s : Size) (win : Bool) (mine opp low : UInt64) (cells : Cells) : Option Nat := Id.run do
+  let sure := opp ||| low
+  if four s sure then return none
+  let mut all := sure
+  for (a, _) in cells do
+    if four s (sure ||| a) then return none
+    all := all ||| a
+  let some ls := linesOf s all | return none
+  let ours := mine ||| (low <<< 1)
+  if !win || four s ours then
+    return (cover cells ls 0 #[] 400).2.map fun pairs => writePairs cells (pairRest cells pairs)
+  let good := cells.map fun (a, _) => four s (ours ||| a)
+  let mut left := 400
+  for i in [0:cells.size] do
+    if good[i]! then
+      for j in [i + 1:cells.size] do
+        if good[j]! then
+          let (left', r) := cover cells ls ((1 <<< i.toUInt64) ||| (1 <<< j.toUInt64)) #[(i, j)] left
+          left := left'
+          if let some pairs := r then return some (writePairs cells (pairRest cells pairs))
+  return none
+
+/-- The columns that can be in a pair, and what `low` changes by if they are. -/
+structure Split where
+  must : Cells := #[]
+  may : Array (UInt64 × Nat × UInt64) := #[]
+  low : UInt64
+
+/-- Look at all columns. `none` if one of them can't be in a plan. -/
+def split (s : Size) (go next low : UInt64) : Option Split := Id.run do
+  let mut r : Split := { low }
+  for c in [0:s.w] do
+    let a := landing s next c
+    if a != 0 then
+      let col := s.column <<< (c * (s.h + 1)).toUInt64
+      let one := low &&& col
+      let up := (next + a) &&& col
+      let two := lowers go up up
+      let odd := one &&& s.top != 0
+      if two &&& s.top != 0 then
+        if odd then return none
+      else if odd then r := { r with must := r.must.push (a, c), low := r.low ^^^ one ^^^ two }
+      else r := { r with may := r.may.push (a, c, one ^^^ two) }
+  return some r
 
 /-- Is there a plan for `p`, with the opponent to move? -/
-def settled (s : Size) (win : Bool) (mine opp next : UInt64) : Settled :=
-  if !win && !four s (s.board ^^^ mine) then .dead
+def settled (s : Size) (win : Bool) (mine opp next : UInt64) : Settled := Id.run do
+  if !win then
+    if let some q := blockAll s mine next then return .block q
+  let go := s.low &&& ((winning s mine >>> 1) ^^^ (0 - 1))
+  let start := next &&& s.board
+  let low := lowers go start start
+  if low &&& s.top == 0 && !four s (opp ||| low) && (!win || four s (mine ||| (low <<< 1))) then
+    return .plan 0
+  let some r := split s go next low | return .no
+  if r.must.size % 2 == 0 then
+    if r.must.size != 0 then
+      if let some q := pairUp s win mine opp r.low r.must then return .plan q
+    if r.must.size ≤ 2 then
+      for i in [0:r.may.size] do
+        for j in [i + 1:r.may.size] do
+          let (a, c, x) := r.may[i]!
+          let (b, d, y) := r.may[j]!
+          if let some q := pairUp s win mine opp (r.low ^^^ x ^^^ y) ((r.must.push (a, c)).push (b, d)) then
+            return .plan q
   else
-    let go := s.low &&& ((winning s mine >>> 1) ^^^ (0 - 1))
-    if works s win go mine opp next 0 0 then .plan 31 31
-    else settledBy s win go mine opp next 0 1
+    for (a, c, x) in r.may do
+      if let some q := pairUp s win mine opp (r.low ^^^ x) (r.must.push (a, c)) then return .plan q
+  return .no
 
 /-! ## The table of positions
 
