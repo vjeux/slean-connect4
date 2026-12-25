@@ -596,8 +596,8 @@ theorem reply_holds {w h : Nat} {win : Bool} {p : Player} {t : Table} {b : Board
 
 /-- **The checker is right:** if it accepts a table, then `p` reaches the goal from every position in
 the table. -/
-theorem table_holds {w h : Nat} {win : Bool} {p : Player} {t : Table} (ht : t.ok w h win = true) :
-    ∀ (n : Nat) (b : Board) (k mine opp next : Nat), empties h b w = n →
+theorem table_holds {w h : Nat} {win : Bool} {p : Player} {t : Table}
+    (ht : t.all (t.good w h win) = true) : ∀ (n : Nat) (b : Board) (k mine opp next : Nat), empties h b w = n →
       t.find k mine opp next = true → Shows w h p b mine opp next → ¬b.Four w h p.other →
       Holds w h win p b := by
   intro n
@@ -605,7 +605,7 @@ theorem table_holds {w h : Nat} {win : Bool} {p : Player} {t : Table} (ht : t.ok
   | ind n ih =>
     intro b k mine opp next hn hf hs h4
     obtain ⟨x, he, rfl, rfl, rfl⟩ := Table.find_all hf ht
-    simp only [entryOK, both_iff, beq_iff, columns_iff] at he
+    simp only [Table.good, entryOK, both_iff, beq_iff, columns_iff] at he
     obtain ⟨hquiet, hroom, hcols⟩ := he
     apply Holds.step
     · intro hwin
@@ -660,51 +660,52 @@ theorem not_four_empty {w h : Nat} {p : Player} : ¬Board.empty.Four w h p := by
     simpa [Board.Has, Board.empty] using h4 0 (by omega)
 
 /-- What an accepted table says about the first player. -/
-theorem first_holds {w h c : Nat} {win : Bool} {t : Table} (ht : t.first w h win c = true) :
+theorem first_holds {w h c : Nat} {win : Bool} {t : Table} (hf : t.first w h c = true)
+    (ht : t.all (t.good w h win) = true) :
     Board.empty.Legal w h c ∧ Holds w h win .first (Board.empty.drop .first c) := by
-  simp only [Table.first, both_iff, some?_iff] at ht
-  obtain ⟨hm, hf, hok⟩ := ht
+  simp only [Table.first, both_iff, some?_iff] at hf
+  obtain ⟨hm, hf⟩ := hf
   have hs := shows_empty w h .first
   have hl := (landing_ne_zero hs).1 hm
   have hs' := hs.mine_moves hl
   rw [lor_eq, Nat.zero_or] at hs'
-  exact ⟨hl, table_holds hok _ _ _ _ _ _ rfl hf hs' fun k =>
+  exact ⟨hl, table_holds ht _ _ _ _ _ _ rfl hf hs' fun k =>
     not_four_empty (hs.four_opp.1 (hs'.four_opp.2 k))⟩
 
 /-- What an accepted table says about the second player. -/
-theorem second_holds {w h : Nat} {win : Bool} {t : Table} (ht : t.second w h win = true) :
-    Holds w h win .second Board.empty := by
-  simp only [Table.second, both_iff] at ht
-  exact table_holds ht.2 _ _ _ _ _ _ rfl ht.1 (shows_empty w h .second) not_four_empty
+theorem second_holds {w h : Nat} {win : Bool} {t : Table} (hf : t.second w h = true)
+    (ht : t.all (t.good w h win) = true) : Holds w h win .second Board.empty :=
+  table_holds ht _ _ _ _ _ _ rfl hf (shows_empty w h .second) not_four_empty
 
-theorem firstWins_of_table {w h c : Nat} {t : Table} (ht : t.first w h true c = true) :
-    FirstWins w h := by
-  obtain ⟨hl, hh⟩ := first_holds ht
+theorem firstWins_of_table {w h c : Nat} {t : Table} (hf : t.first w h c = true)
+    (ht : t.all (t.good w h true) = true) : FirstWins w h := by
+  obtain ⟨hl, hh⟩ := first_holds hf ht
   rw [firstWins_iff, ← empties_empty h w, ← empties_drop (p := .first) hl, Forces, ite_eq_left rfl]
   exact ⟨c, hl, .inr hh⟩
 
-theorem not_secondWins_of_table {w h c : Nat} {t : Table} (ht : t.first w h false c = true) :
-    ¬SecondWins w h := by
-  obtain ⟨hl, hh⟩ := first_holds ht
+theorem not_secondWins_of_table {w h c : Nat} {t : Table} (hf : t.first w h c = true)
+    (ht : t.all (t.good w h false) = true) : ¬SecondWins w h := by
+  obtain ⟨hl, hh⟩ := first_holds hf ht
   rw [secondWins_iff, ← empties_empty h w, ← empties_drop (p := .first) hl, Forces,
     ite_eq_right (by simp)]
   exact fun H => hh (H c hl).2
 
-theorem secondWins_of_table {w h : Nat} {t : Table} (ht : t.second w h true = true) :
-    SecondWins w h := by
-  have hh := second_holds ht
+theorem secondWins_of_table {w h : Nat} {t : Table} (hf : t.second w h = true)
+    (ht : t.all (t.good w h true) = true) : SecondWins w h := by
+  have hh := second_holds hf ht
   rw [secondWins_iff, ← empties_empty h w]
   exact hh
 
-theorem not_firstWins_of_table {w h : Nat} {t : Table} (ht : t.second w h false = true) :
-    ¬FirstWins w h := by
-  have hh := second_holds ht
+theorem not_firstWins_of_table {w h : Nat} {t : Table} (hf : t.second w h = true)
+    (ht : t.all (t.good w h false) = true) : ¬FirstWins w h := by
+  have hh := second_holds hf ht
   rw [firstWins_iff, ← empties_empty h w]
   exact hh
 
 /-- Two tables, one for each player, prove a draw. -/
-theorem draw_of_tables {w h c : Nat} {t₁ t₂ : Table} (h₁ : t₁.first w h false c = true)
-    (h₂ : t₂.second w h false = true) : Draw w h :=
-  draw_iff.2 ⟨not_firstWins_of_table h₂, not_secondWins_of_table h₁⟩
+theorem draw_of_tables {w h c : Nat} {t₁ t₂ : Table} (h₁ : t₁.first w h c = true)
+    (ht₁ : t₁.all (t₁.good w h false) = true) (h₂ : t₂.second w h = true)
+    (ht₂ : t₂.all (t₂.good w h false) = true) : Draw w h :=
+  draw_iff.2 ⟨not_firstWins_of_table h₂ ht₂, not_secondWins_of_table h₁ ht₁⟩
 
 end Connect4

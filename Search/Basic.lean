@@ -105,8 +105,8 @@ def settled (s : Size) (win : Bool) (mine opp next : UInt64) : Settled :=
 /-! ## The table of positions
 
 Two words for each position: the key, and the two proof numbers of 26 bits. They're kept in a
-`FloatArray` because its elements aren't boxed. All words are below `2 ^ 62`, so none is taken for a
-`NaN`. The last element is where the search leaves its answer. -/
+`FloatArray` because its elements aren't boxed. No word has ones in all of the bits 52 to 62, so none is
+taken for a `NaN`. The last element is where the search leaves its answer. -/
 
 def slots : Nat := 8
 
@@ -272,18 +272,22 @@ partial def cheapest (rs : Array Reply) (i : Nat) (p₁ p₂ : UInt64) (best : N
     if p < p₁ then cheapest rs (i + 1) p p₁ i else cheapest rs (i + 1) p₁ (min p p₂) best
   else (p₁, p₂, best)
 
+/-- The rules of a game, as far as the search needs them. For a position with the opponent to move, these
+are all moves that still need a proof, each with the replies worth trying, or `none` if a move has no good
+reply. Of the `Reply` only the position counts. -/
+abbrev Moves := Reply → FloatArray → FloatArray × Option (Array (Array Reply))
+
 mutual
 
 /-- Search below a position with the opponent to move, until its proof number reaches `tp` or its
 disproof number reaches `td`. Leaves the two numbers in the last element of the table. -/
-partial def search (s : Size) (win : Bool) (mine opp next k tp td : UInt64) (tt : FloatArray) :
-    FloatArray :=
-  match tryMoves s win mine opp next (next &&& s.board) (winning s mine &&& s.board) tt #[] with
-  | (tt, none) => leave (store tt k disproved) disproved
-  | (tt, some ms) => loop s win k tp td ms tt
+partial def search (moves : Moves) (r : Reply) (tp td : UInt64) (tt : FloatArray) : FloatArray :=
+  match moves r tt with
+  | (tt, none) => leave (store tt r.key disproved) disproved
+  | (tt, some ms) => loop moves r.key tp td ms tt
 
-partial def loop (s : Size) (win : Bool) (k tp td : UInt64) (ms : Array (Array Reply))
-    (tt : FloatArray) : FloatArray :=
+partial def loop (moves : Moves) (k tp td : UInt64) (ms : Array (Array Reply)) (tt : FloatArray) :
+    FloatArray :=
   if ms.isEmpty then leave (store tt k proved) proved
   else
     let (pn, dn, dn₂, i) := choose ms 0 0 never never 0
@@ -297,17 +301,17 @@ partial def loop (s : Size) (win : Bool) (k tp td : UInt64) (ms : Array (Array R
       let td' := min td (dn₂ + 1 + dn₂ / 4)
       let td' := min never (td' - (dn - disproof r.value))
       let tp' := min (tp - (pn - p₁)) (p₂ + 1 + p₂ / 4)
-      let tt := search s win r.mine r.opp r.next r.key tp' td' tt
+      let tt := search moves r tp' td' tt
       let v := answer tt
-      if v == proved then loop s win k tp td (ms.eraseIdx! i) tt
+      if v == proved then loop moves k tp td (ms.eraseIdx! i) tt
       else if v == disproved then
         if rs.size == 1 then leave (store tt k disproved) disproved
         else
           let ms := ms.modify i fun rs => (rs.swapIfInBounds j (rs.size - 1)).pop
-          loop s win k tp td ms tt
+          loop moves k tp td ms tt
       else
         let ms := ms.modify i fun rs => rs.modify j fun r => { r with value := v }
-        loop s win k tp td ms tt
+        loop moves k tp td ms tt
 
 end
 
@@ -318,16 +322,21 @@ def emptyTable (n : Nat) : FloatArray :=
     | n + 1, tt => go n (tt.push 0)
   go (2 * (n + slots) + 1) (.emptyWithCapacity (2 * (n + slots) + 1))
 
-/-- Can `p` reach the goal, with the opponent to move? -/
-def solve (s : Size) (win : Bool) (mine opp next : UInt64) (tt : FloatArray) : FloatArray × Bool :=
-  let k := key s mine next
-  let v := look tt k
-  let v := if v == 0 then classify s win mine opp next else v
+/-- Is there a proof for this position? `v` is what's known about it without a search. -/
+def prove (moves : Moves) (r : Reply) (v : UInt64) (tt : FloatArray) : FloatArray × Bool :=
+  let v₀ := look tt r.key
+  let v := if v₀ == 0 then v else v₀
   if v == proved then (tt, true)
   else if v == disproved then (tt, false)
   else
-    let tt := search s win mine opp next k never never tt
+    let tt := search moves r never never tt
     let r := answer tt == proved
     (tt, r)
+
+/-- Can `p` reach the goal, with the opponent to move? -/
+def solve (s : Size) (win : Bool) (mine opp next : UInt64) (tt : FloatArray) : FloatArray × Bool :=
+  let moves : Moves := fun r tt =>
+    tryMoves s win r.mine r.opp r.next (r.next &&& s.board) (winning s r.mine &&& s.board) tt #[]
+  prove moves ⟨mine, opp, next, key s mine next, 0⟩ (classify s win mine opp next) tt
 
 end Connect4.Search

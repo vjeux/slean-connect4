@@ -5,4 +5,7 @@ import Connect4.Position
 import Connect4.Checker
 import Connect4.Plan
 import Connect4.Soundness
+import Connect4.Safe
+import Connect4.Tall
+import Connect4.TallChecker
 import Connect4.Tactic

@@ -1,7 +1,8 @@
 # Connect Four in Lean
 
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
-play as well as they can, for the board you can buy and for others.
+play as well as they can: for the board you can buy, for many others, and for every board with up to five
+columns.
 
 ```lean
 /-- The board you can buy, seven columns and six rows: the first player wins. -/
@@ -28,20 +29,49 @@ theorem exactly_one_outcome (w h : Nat) :
     (¬FirstWins w h ∧ ¬SecondWins w h ∧ Draw w h)
 ```
 
-**Which of the three it is,** for these boards (`1` the first player wins, `2` the second player wins,
-`=` a draw):
+**With up to five columns it's a draw,** however high the board is.
 
-| rows ↓ columns → | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
-|---|---|---|---|---|---|---|---|
-| **2** | = | = | = | = | = | = | = |
-| **3** | = | = | = | = | = | | |
-| **4** | = | = | 2 | | 2 | 2 | |
-| **5** | = | = | | | 1 | | |
-| **6** | = | | 2 | **1** | | | |
-| **7** | = | | 1 | | | | |
-| **8** | | | 2 | | | | |
+```lean
+theorem draw_up_to_five_columns {w h : Nat} (hw : w ≤ 5) : Draw w h
+```
 
-An empty cell isn't proved here yet. The results aren't new; see [below](#what-was-known).
+**Which of the three it is on wider boards,** as far as it's proved here (`1` the first player wins, `2` the
+second player wins, `=` a draw):
+
+| rows ↓ columns → | 1 to 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|
+| **1** | = | = | = | = | = | = |
+| **2** | = | = | = | = | = | = |
+| **3** | = | = | = | = | = | = |
+| **4** | = | 2 | = | 2 | 2 | 2 * |
+| **5** | = | = | = | 1 | 1 * | |
+| **6** | = | 2 | **1** | 2 * | | |
+| **7** | = | 1 | = * | | | |
+| **8** | = | 2 | | | | |
+| **9** | = | 1 | | | | |
+| **10 and more** | = | | | | | |
+
+An empty cell isn't proved here. The four boards with a `*` take longer, so `lake build` leaves them out.
+
+## The pattern
+
+[John Tromp](https://tromp.github.io/c4/c4.html) and
+[Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many more
+boards, with up to 12 columns and up to 13 rows. The proofs here agree with their tables, and all together
+it looks like this:
+
+- **Up to five columns: a draw.** That's proved, see above.
+- **Up to three rows: a draw** on every board that was solved. There's no proof here for all widths.
+- **Six columns:** the second player wins if the number of rows is even and at least 4, and the first player
+  if it's odd and at least 7. Five rows are a draw. 6×4 is the smallest solved board that anybody can win.
+  [wugang6812](https://github.com/wugang6812/six-column-connect-four) has proved all this for every height.
+- **Seven columns:** the first player wins with 6, 8 and 10 rows, and it's a draw with 4, 5, 7 and 9 rows.
+- **Eight columns or more, four rows or more: somebody always wins.** It's the second player if the number of
+  rows is even, and the first player if it's odd. There's one known exception: with ten columns and six rows
+  the first player wins.
+
+So only the boards with up to six columns are settled. The rest is what the solved boards look like, and
+there's no proof that it goes on like that.
 
 ## What you have to trust
 
@@ -66,12 +96,19 @@ lake build
 lake env lean Audit.lean
 ```
 
-`lean-toolchain` names the version of slean, and elan fetches it. The build takes two and a half minutes
-if each board gets a processor of its own; the standard board alone takes 50 seconds (`lake build
-Boards.B7x6`). The last command prints the axioms.
+`lean-toolchain` names the version of slean, and elan fetches it. The build takes three minutes if each board
+gets a processor of its own, and a quarter of an hour on a single one. The standard board alone takes
+40 seconds (`lake build Boards.B7x6`). The last command prints the axioms.
 
-To use the official Lean instead, put `leanprover/lean4:v4.36.0` into `lean-toolchain`. The standard board
-takes two and a half minutes then.
+The four boards with a `*` have to be asked for. They take 6 to 19 minutes each:
+
+```
+lake build Large
+lake env lean AuditLarge.lean
+```
+
+To use the official Lean instead, put `leanprover/lean4:v4.36.0` into `lean-toolchain`. `lake build` takes
+about three times as long then.
 
 ## How it works
 
@@ -95,6 +132,14 @@ every answer leads to a win, to a plan, or to another position of the table.
 works. Boards are numbers there, with one bit for each cell, because that's what the kernel computes with
 quickly.
 
+**All heights at once.** With up to three columns, answering on top is enough not to lose. With four and
+five, a table says what to do in the lowest `k` rows of a board with `k`, `k + 2`, `k + 4` or any such number
+of rows, and above them the answer goes on top again. There's one thing to know about the upper part of a
+column: whether an odd number of cells is left in it. Then the opponent can take the last one, and the
+answer has to go into another column. [Connect4/TallChecker.lean](Connect4/TallChecker.lean) proves that a
+table which passes keeps its player from losing on all these boards. The largest one has 160,330 positions,
+and it's for the second player on five columns and 9, 11, 13 and so on rows.
+
 **The search** ([Search/](Search/)) finds the strategies. It's a proof-number search, also in Lean, and
 nothing depends on it being right. For small boards you don't even need a file:
 
@@ -103,10 +148,11 @@ theorem board_6x4 : SecondWins 6 4 := by connect4
 ```
 
 This looks for a strategy while Lean reads the file, and the kernel checks what it found. To write a
-strategy down:
+strategy down, for one board or for the heights 9, 11, 13 and so on:
 
 ```
 lake exe solve 7 6 first win strategies/7x6-first-wins.txt
+lake exe solve 5 9up second draw strategies/5x9up-second-draws.txt
 ```
 
 ## What was known
@@ -116,10 +162,11 @@ lake exe solve 7 6 first win strategies/7x6-first-wins.txt
   "claimeven" and "baseinverse".
 - [John Tromp](https://tromp.github.io/c4/c4.html) computed who wins on all boards with columns + rows ≤ 15,
   and on 8×8. [Christophe Steininger](https://github.com/ChristopheSteininger/c4) went on to
-  columns + rows = 16 and some larger ones. The proofs here agree with their tables.
-- For boards with up to six columns and any number of rows, there are Lean proofs by
-  [wugang6812](https://github.com/wugang6812/six-column-connect-four), and for the standard board there's a
-  program with a proof in Rattle by [raid-teyar](https://github.com/raid-teyar/connect-four-proof).
+  columns + rows = 16 and some larger ones.
+- For boards with [five](https://github.com/wugang6812/five-column-connect-four) and
+  [six](https://github.com/wugang6812/six-column-connect-four) columns and any number of rows, there are Lean
+  proofs by wugang6812, and for the standard board there's a program with a proof in Rattle by
+  [raid-teyar](https://github.com/raid-teyar/connect-four-proof).
 
 ## License
 

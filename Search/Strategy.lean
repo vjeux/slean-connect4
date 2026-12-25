@@ -163,20 +163,22 @@ def digit (c : UInt8) : Option Nat :=
   else if 97 ≤ c && c < 103 then some (c - 87).toNat
   else none
 
+/-- The next digit from position `i` on, and the position after it. -/
+def readDigit (bytes : ByteArray) (i : Nat) : Except String (Nat × Nat) := do
+  let mut i := i
+  while i < bytes.size && bytes[i]! ≤ 32 do i := i + 1
+  if h : i < bytes.size then
+    let some d := digit bytes[i] | throw s!"unexpected character at {i}"
+    return (d, i + 1)
+  else throw "it ends too early"
+
 /-- The positions of a strategy, the replies, and the column of the first disc, from the text. -/
 def read (w h : Nat) (win first : Bool) (text : String) :
     Except String (Array Entry × Array Nat × Nat) := do
   let bytes := text.toUTF8
-  let next (i : Nat) : Except String (Nat × Nat) := do
-    let mut i := i
-    while i < bytes.size && bytes[i]! ≤ 32 do i := i + 1
-    if h : i < bytes.size then
-      let some d := digit bytes[i] | throw s!"unexpected character at {i}"
-      return (d, i + 1)
-    else throw "it ends too early"
-  let (c, i) ← if first then next 0 else pure (0, 0)
+  let (c, i) ← if first then readDigit bytes 0 else pure (0, 0)
   let (entries, replies, _) ←
-    walk (.of w h) win (fun i _ _ _ _ => next i) (if first then some c else none) i
+    walk (.of w h) win (fun i _ _ _ _ => readDigit bytes i) (if first then some c else none) i
   return (entries, replies, c)
 
 end Connect4.Search

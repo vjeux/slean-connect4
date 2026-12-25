@@ -148,23 +148,25 @@ theorem four_of_board {w h : Nat} {b : Board} {p : Player} {x : Nat}
         rw [bit_right, bit_right, bit_right, bit_up, bit_up, bit_up]; omega]
       exact hx _ _ (h4 3 (by omega))
 
-/-- If `x` holds only discs of `p`, then the lines of four in `x` are `p`'s. -/
-theorem board_of_four {w h : Nat} {b : Board} {p : Player} {x : Nat} (hb : Fits w h b)
-    (hx : ∀ c r, r ≤ h → x.testBit (bit h c r) = true → b.Has p c r) (h4 : four h x = true) :
+/-- If `x` holds only discs of `p`, then the lines of four in `x` are `p`'s. Columns take `n + 1` bits here,
+and `n` can be another number than the height of the board. -/
+theorem board_of_four' {w h n : Nat} {b : Board} {p : Player} {x : Nat} (hb : Fits w h b)
+    (hx : ∀ c r, r ≤ n → x.testBit (bit n c r) = true → r < n ∧ b.Has p c r) (h4 : four n x = true) :
     b.Four w h p := by
   obtain ⟨d, i, hd, h0, h1, h2, h3⟩ := four_iff.1 h4
-  obtain ⟨c, r, hr, rfl⟩ := exists_bit h i
-  have k0 := hx _ _ hr h0
+  obtain ⟨c, r, hr, rfl⟩ := exists_bit n i
+  have n0 := (hx _ _ hr h0).1
+  have k0 := (hx _ _ hr h0).2
   have f0 := hb.has k0
   rcases hd with rfl | rfl | rfl | rfl
-  · rw [show bit h c r + 1 = bit h c (r + 1) by rw [bit_up]] at h1
-    have k1 := hx _ _ (by omega) h1
-    have f1 := hb.has k1
-    rw [show bit h c r + 2 * 1 = bit h c (r + 2) by rw [bit_up, bit_up]] at h2
-    have k2 := hx _ _ (by omega) h2
-    have f2 := hb.has k2
-    rw [show bit h c r + 3 * 1 = bit h c (r + 3) by rw [bit_up, bit_up, bit_up]] at h3
-    have k3 := hx _ _ (by omega) h3
+  · rw [show bit n c r + 1 = bit n c (r + 1) by rw [bit_up]] at h1
+    have n1 := (hx _ _ (by omega) h1).1
+    have k1 := (hx _ _ (by omega) h1).2
+    rw [show bit n c r + 2 * 1 = bit n c (r + 2) by rw [bit_up, bit_up]] at h2
+    have n2 := (hx _ _ (by omega) h2).1
+    have k2 := (hx _ _ (by omega) h2).2
+    rw [show bit n c r + 3 * 1 = bit n c (r + 3) by rw [bit_up, bit_up, bit_up]] at h3
+    have k3 := (hx _ _ (by omega) h3).2
     refine ⟨c, f0.1, r, f0.2, .inr (.inl fun i hi => ?_)⟩
     match i, hi with
     | 0, _ => exact k0
@@ -172,28 +174,28 @@ theorem board_of_four {w h : Nat} {b : Board} {p : Player} {x : Nat} (hb : Fits 
     | 2, _ => exact k2
     | 3, _ => exact k3
   · rw [← bit_right] at h1
-    have k1 := hx _ _ hr h1
-    rw [show bit h c r + 2 * (h + 1) = bit h (c + 2) r by rw [bit_right, bit_right]; omega] at h2
-    have k2 := hx _ _ hr h2
-    rw [show bit h c r + 3 * (h + 1) = bit h (c + 3) r by
+    have k1 := (hx _ _ hr h1).2
+    rw [show bit n c r + 2 * (n + 1) = bit n (c + 2) r by rw [bit_right, bit_right]; omega] at h2
+    have k2 := (hx _ _ hr h2).2
+    rw [show bit n c r + 3 * (n + 1) = bit n (c + 3) r by
       rw [bit_right, bit_right, bit_right]; omega] at h3
-    have k3 := hx _ _ hr h3
+    have k3 := (hx _ _ hr h3).2
     refine ⟨c, f0.1, r, f0.2, .inl fun i hi => ?_⟩
     match i, hi with
     | 0, _ => exact k0
     | 1, _ => exact k1
     | 2, _ => exact k2
     | 3, _ => exact k3
-  · rw [show bit h c r + (h + 2) = bit h (c + 1) (r + 1) by rw [bit_right, bit_up]; omega] at h1
-    have k1 := hx _ _ (by omega) h1
-    have f1 := hb.has k1
-    rw [show bit h c r + 2 * (h + 2) = bit h (c + 2) (r + 2) by
+  · rw [show bit n c r + (n + 2) = bit n (c + 1) (r + 1) by rw [bit_right, bit_up]; omega] at h1
+    have n1 := (hx _ _ (by omega) h1).1
+    have k1 := (hx _ _ (by omega) h1).2
+    rw [show bit n c r + 2 * (n + 2) = bit n (c + 2) (r + 2) by
       rw [bit_right, bit_right, bit_up, bit_up]; omega] at h2
-    have k2 := hx _ _ (by omega) h2
-    have f2 := hb.has k2
-    rw [show bit h c r + 3 * (h + 2) = bit h (c + 3) (r + 3) by
+    have n2 := (hx _ _ (by omega) h2).1
+    have k2 := (hx _ _ (by omega) h2).2
+    rw [show bit n c r + 3 * (n + 2) = bit n (c + 3) (r + 3) by
       rw [bit_right, bit_right, bit_right, bit_up, bit_up, bit_up]; omega] at h3
-    have k3 := hx _ _ (by omega) h3
+    have k3 := (hx _ _ (by omega) h3).2
     refine ⟨c, f0.1, r, f0.2, .inr (.inr (.inl fun i hi => ?_))⟩
     match i, hi with
     | 0, _ => exact k0
@@ -202,18 +204,18 @@ theorem board_of_four {w h : Nat} {b : Board} {p : Player} {x : Nat} (hb : Fits 
     | 3, _ => exact k3
   · -- going down, a line can't leave through the bottom row: the bits there belong to spare cells
     have spare : ∀ c, x.testBit (bit d c d) = true → False := fun c hc => by
-      have := hb.has (hx c d (Nat.le_refl d) hc); omega
-    match r, hr, h0, h1, h2, h3, k0, f0 with
-    | 0, _, _, h1, _, _, _, _ =>
+      have := (hx c d (Nat.le_refl d) hc).1; omega
+    match r, hr, h0, h1, h2, h3, k0, f0, n0 with
+    | 0, _, _, h1, _, _, _, _, _ =>
       rw [show bit d c 0 + d = bit d c d by simp only [bit]; omega] at h1
       exact (spare _ h1).elim
-    | 1, _, _, _, h2, _, _, _ =>
+    | 1, _, _, _, h2, _, _, _, _ =>
       rw [show bit d c 1 + 2 * d = bit d (c + 1) d by simp only [bit, Nat.add_mul]; omega] at h2
       exact (spare _ h2).elim
-    | 2, _, _, _, _, h3, _, _ =>
+    | 2, _, _, _, _, h3, _, _, _ =>
       rw [show bit d c 2 + 3 * d = bit d (c + 2) d by simp only [bit, Nat.add_mul]; omega] at h3
       exact (spare _ h3).elim
-    | r + 3, hr, _, h1, h2, h3, k0, f0 =>
+    | r + 3, hr, _, h1, h2, h3, k0, f0, _ =>
       rw [show bit d c (r + 3) + d = bit d (c + 1) (r + 2) by
         rw [bit_right, bit_up, bit_up, bit_up]; omega] at h1
       rw [show bit d c (r + 3) + 2 * d = bit d (c + 2) (r + 1) by
@@ -223,9 +225,15 @@ theorem board_of_four {w h : Nat} {b : Board} {p : Player} {x : Nat} (hb : Fits 
       refine ⟨c, f0.1, r, by omega, .inr (.inr (.inr fun i hi => ?_))⟩
       match i, hi with
       | 0, _ => exact k0
-      | 1, _ => exact hx _ _ (by omega) h1
-      | 2, _ => exact hx _ _ (by omega) h2
-      | 3, _ => exact hx _ _ (by omega) h3
+      | 1, _ => exact (hx _ _ (by omega) h1).2
+      | 2, _ => exact (hx _ _ (by omega) h2).2
+      | 3, _ => exact (hx _ _ (by omega) h3).2
+
+/-- If `x` holds only discs of `p`, then the lines of four in `x` are `p`'s. -/
+theorem board_of_four {w h : Nat} {b : Board} {p : Player} {x : Nat} (hb : Fits w h b)
+    (hx : ∀ c r, r ≤ h → x.testBit (bit h c r) = true → b.Has p c r) (h4 : four h x = true) :
+    b.Four w h p :=
+  board_of_four' hb (fun c r hr hi => ⟨(hb.has (hx c r hr hi)).2, hx c r hr hi⟩) h4
 
 /-! ## Positions -/
 

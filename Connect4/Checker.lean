@@ -49,6 +49,9 @@ noncomputable def some? (x : Nat) : Bool := Bool.rec true false (Nat.beq x 0)
   · simp only [Bool.false_eq_true, false_iff, Decidable.not_not]
     exact Nat.eq_of_beq_eq_true h
 
+@[simp] theorem some?_eq_false {x : Nat} : some? x = false ↔ x = 0 := by
+  rw [← Bool.not_eq_true, some?_iff, Decidable.not_not]
+
 theorem beq_iff {x y : Nat} : Nat.beq x y = true ↔ x = y := by
   rw [Nat.beq_eq]
 
@@ -151,19 +154,24 @@ noncomputable def entryOK (w h : Nat) (win : Bool) (t : Table) (mine opp next re
     replyOK w h win t mine (opp |. m) next'
       (Nat.mod (replies >>. (Nat.mul 16 c)) 65536)) w
 
-/-- Check a whole table. -/
-noncomputable def Table.ok (w h : Nat) (win : Bool) (t : Table) : Bool :=
-  t.all fun x => entryOK w h win t (field x 0) (field x 64) (field x 128) (x >>. 192)
+/-- Check one entry of the table `t`. The table is good if all its entries are. -/
+noncomputable def Table.good (w h : Nat) (win : Bool) (t : Table) (x : Nat) : Bool :=
+  entryOK w h win t (field x 0) (field x 64) (field x 128) (x >>. 192)
 
-/-- A table for the first player, who starts in column `c`. -/
-noncomputable def Table.first (w h : Nat) (win : Bool) (c : Nat) (t : Table) : Bool :=
+/-- Does `t` have the position after the first player's disc in column `c`? -/
+noncomputable def Table.first (w h c : Nat) (t : Table) : Bool :=
   let m := landing h (rows h 1 w) c
   let next := after (rows h 1 w) m
-  both (some? m) (both (t.find (Nat.add m next) m 0 next) (t.ok w h win))
+  both (some? m) (t.find (Nat.add m next) m 0 next)
 
-/-- A table for the second player. -/
-noncomputable def Table.second (w h : Nat) (win : Bool) (t : Table) : Bool :=
+/-- Does `t` have the empty board, for the second player? -/
+noncomputable def Table.second (w h : Nat) (t : Table) : Bool :=
   let next := rows h 1 w
-  both (t.find next 0 0 next) (t.ok w h win)
+  t.find next 0 0 next
+
+/-- The kernel checks a large table part by part, which saves memory. -/
+theorem Table.all_split {f : Nat → Bool} {l r : Table} {k : Nat} (hl : l.all f = true)
+    (hr : r.all f = true) : (Table.split l k r).all f = true :=
+  both_iff.2 ⟨hl, hr⟩
 
 end Connect4

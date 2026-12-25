@@ -1,8 +1,8 @@
 /-!
 # Connect Four: the rules, and what it means to win
 
-This file is the specification. The theorems in `Connect4/Results.lean` are stated with the
-definitions below and nothing else, so this is the file to read if you want to know what was proved.
+This file is the specification. The theorems in `Boards/` are stated with the definitions below and
+nothing else, so this is the file to read if you want to know what was proved.
 
 The board has `w` columns and `h` rows. The game you can buy has `w = 7` and `h = 6`.
 -/

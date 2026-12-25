@@ -6,14 +6,31 @@ import Boards
 open Connect4
 
 #print axioms exactly_one_outcome
-#print axioms board_7x6
+#print axioms draw_up_to_five_columns
+#print axioms board_6x1
+#print axioms board_6x2
+#print axioms board_6x3
 #print axioms board_6x4
+#print axioms board_6x5
 #print axioms board_6x6
 #print axioms board_6x7
 #print axioms board_6x8
+#print axioms board_6x9
+#print axioms board_7x1
+#print axioms board_7x2
+#print axioms board_7x3
+#print axioms board_7x4
+#print axioms board_7x5
+#print axioms board_7x6
+#print axioms board_8x1
+#print axioms board_8x2
+#print axioms board_8x3
 #print axioms board_8x4
 #print axioms board_8x5
+#print axioms board_9x1
+#print axioms board_9x2
+#print axioms board_9x3
 #print axioms board_9x4
-#print axioms board_4x4
-#print axioms board_5x5
-#print axioms board_7x3
+#print axioms board_10x1
+#print axioms board_10x2
+#print axioms board_10x3
