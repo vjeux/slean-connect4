@@ -1,0 +1,21 @@
+name = "connect4"
+version = "1.0.0"
+defaultTargets = ["Connect4", "Boards"]
+
+# The rules, the checker with its proof, and the results.
+[[lean_lib]]
+name = "Connect4"
+
+# The search for strategies. Nothing depends on it being right. It's compiled, so that `by connect4` is fast.
+[[lean_lib]]
+name = "Search"
+precompileModules = true
+
+# `lake exe solve 7 6 first win strategies/7x6-first-wins.txt`
+[[lean_exe]]
+name = "solve"
+root = "Solve"
+
+# One theorem for each board.
+[[lean_lib]]
+name = "Boards"
