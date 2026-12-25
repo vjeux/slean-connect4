@@ -95,6 +95,24 @@ def linesOf (s : Size) (x : UInt64) : Option (Array UInt64) := Id.run do
       ls := ls.push (two ||| (two <<< (d + d)))
   return some ls
 
+/-- A line of the opponent does no harm if `p` has one before the opponent can complete it: by then the cells below
+it are taken, and `p` has answered on top of those in `low`. -/
+def late (s : Size) (mine low line : UInt64) : Bool := Id.run do
+  let mut l := line
+  let mut below := 0
+  while l != 0 do
+    let b := l &&& (0 - l)
+    l := l ^^^ b
+    let i := b.toNat.log2
+    below := below ||| (b - ((1 : UInt64) <<< (i - i % (s.h + 1)).toUInt64))
+  return four s (mine ||| ((low &&& below) <<< 1))
+
+/-- Are all lines in `x` late? -/
+def harmless (s : Size) (mine low x : UInt64) : Bool :=
+  !four s x || (!hit 1 x && match linesOf s x with
+    | some ls => ls.all (late s mine low)
+    | none => false)
+
 /-- Choose pairs such that each line contains one. `pairs` has those that are chosen already, as places in
 `cells`, and `used` their columns. The number is how often this may still look. -/
 partial def cover (cells : Cells) (ls : Array UInt64) (used : UInt64) (pairs : Array (Nat × Nat)) (left : Nat) :
@@ -145,12 +163,14 @@ def blockAll (s : Size) (mine next : UInt64) : Option Nat := Id.run do
 /-- Is there a plan where exactly these columns are in pairs? `low` is what the opponent gets for sure. -/
 def pairUp (s : Size) (win : Bool) (mine opp low : UInt64) (cells : Cells) : Option Nat := Id.run do
   let sure := opp ||| low
-  if four s sure then return none
+  if !harmless s mine low sure then return none
   let mut all := sure
   for (a, _) in cells do
-    if four s (sure ||| a) then return none
+    if !harmless s mine low (sure ||| a) then return none
     all := all ||| a
+  if hit 1 all then return none
   let some ls := linesOf s all | return none
+  let ls := ls.filter fun l => !late s mine low l
   let ours := mine ||| (low <<< 1)
   if !win || four s ours then
     return (cover cells ls 0 #[] 400).2.map fun pairs => writePairs cells (pairRest cells pairs)
@@ -195,7 +215,7 @@ def settled (s : Size) (win : Bool) (mine opp next : UInt64) : Settled := Id.run
   let go := s.low &&& ((winning s mine >>> 1) ^^^ (0 - 1))
   let start := next &&& s.board
   let low := lowers go start start
-  if low &&& s.top == 0 && !four s (opp ||| low) && (!win || four s (mine ||| (low <<< 1))) then
+  if low &&& s.top == 0 && (!win || four s (mine ||| (low <<< 1))) && harmless s mine low (opp ||| low) then
     return .plan 0
   let some r := split s go next low | return .no
   if r.must.size % 2 == 0 then

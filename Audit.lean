@@ -11,7 +11,11 @@ open Connect4
 #print axioms draw_one_row
 #print axioms draw_two_rows
 #print axioms second_wins_two_rows
+#print axioms two_rows
 #print axioms not_firstWins_two_rows
+#print axioms Endless.draw_plane
+#print axioms Endless.draw_halfPlane
+#print axioms Endless.draw_tower
 #print axioms not_firstWins_low
 #print axioms not_secondWins_low
 #print axioms board_6x1

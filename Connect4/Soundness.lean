@@ -134,42 +134,76 @@ theorem hit_eq_false {d x : Nat} (hx : hit d x = false) (i : Nat) :
   rw [hit_iff.2 ⟨i, k⟩] at hx
   simp at hx
 
-/-- `blocked` says that every line in `s` contains both cells of a pair. -/
-theorem blocked_sound {w h : Nat} {p : Player} {b : Board} {mine opp next d : Nat}
-    (hs : Shows w h p b mine opp next) : ∀ (n q s : Nat), (∀ x, x ∈ pairList n q → b.Legal w h x.1 ∧ b.Legal w h x.2) →
-      blocked h next d n q s = true → ∀ i, s.testBit i = true →
-      ∃ x, x ∈ pairList n q ∧ OnLine h d i b x.1 ∧ OnLine h d i b x.2 := by
+/-- `blocked` says that every line in `s` contains both cells of a pair, or that `rest` holds for a set of lines
+with this one. -/
+theorem blocked_sound {w h : Nat} {p : Player} {b : Board} {mine opp next d : Nat} {rest : Nat → Bool}
+    (hs : Shows w h p b mine opp next) : ∀ (n q s : Nat),
+      (∀ x, x ∈ pairList n q → b.Legal w h x.1 ∧ b.Legal w h x.2) →
+      blocked h next d rest n q s = true → ∀ i, s.testBit i = true →
+      (∃ x, x ∈ pairList n q ∧ OnLine h d i b x.1 ∧ OnLine h d i b x.2) ∨
+        ∃ s', rest s' = true ∧ s'.testBit i = true := by
   intro n
   induction n with
-  | zero =>
-    intro q s _ hb i hi
-    rw [show s = 0 from beq_iff.1 hb] at hi
-    simp at hi
+  | zero => exact fun q s _ hb i hi => .inr ⟨s, hb, hi⟩
   | succ n ih =>
     intro q s hq hb i hi
-    have e : blocked h next d (n + 1) q s = pick (Nat.beq s 0) true (pick (Nat.beq q 0) false
-      (blocked h next d n (q / 1024) (s ^^^ (s &&& (linesAt d (landing h next (q % 32)) &&&
+    have e : blocked h next d rest (n + 1) q s = pick (Nat.beq s 0) true (pick (Nat.beq q 0) (rest s)
+      (blocked h next d rest n (q / 1024) (s ^^^ (s &&& (linesAt d (landing h next (q % 32)) &&&
         linesAt d (landing h next (q / 32 % 32))))))) := rfl
     rw [e] at hb
-    simp only [pick_iff, beq_iff, and_true, Bool.false_eq_true, and_false, false_or] at hb
-    rcases hb with rfl | ⟨_, hq0, hb⟩
+    simp only [pick_iff, beq_iff, and_true] at hb
+    rcases hb with rfl | ⟨_, ⟨_, hb⟩ | ⟨hq0, hb⟩⟩
     · simp at hi
+    · exact .inr ⟨s, hb, hi⟩
     · have hq0 : ¬q = 0 := Nat.ne_of_beq_eq_false hq0
       have el : pairList (n + 1) q = (q % 32, q / 32 % 32) :: pairList n (q / 1024) := ite_eq_right hq0
       rw [el] at hq ⊢
       have hl := hq _ (.head _)
       by_cases k : (linesAt d (landing h next (q % 32))).testBit i = true ∧
           (linesAt d (landing h next (q / 32 % 32))).testBit i = true
-      · refine ⟨_, .head _, ?_, ?_⟩
+      · refine .inl ⟨_, .head _, ?_, ?_⟩
         · obtain ⟨j, hj, hh⟩ := testBit_linesAt.1 k.1
           exact ⟨j, hj, (testBit_landing' hs hl.1).1 hh⟩
         · obtain ⟨j, hj, hh⟩ := testBit_linesAt.1 k.2
           exact ⟨j, hj, (testBit_landing' hs hl.2).1 hh⟩
-      · obtain ⟨x, hx, hh⟩ := ih _ _ (fun x hx => hq x (.tail _ hx)) hb i (by
+      · refine (ih _ _ (fun x hx => hq x (.tail _ hx)) hb i (by
           rw [Nat.testBit_xor, Nat.testBit_and, Nat.testBit_and, hi]
           rw [← Bool.and_eq_true] at k
-          simp [Bool.eq_false_iff.2 k])
-        exact ⟨x, .tail _ hx, hh⟩
+          simp [Bool.eq_false_iff.2 k])).imp ?_ id
+        exact fun ⟨x, hx, hh⟩ => ⟨x, .tail _ hx, hh⟩
+
+/-- `allLate` checks each line. -/
+theorem allLate_sound {h mine low d : Nat} : ∀ (n s : Nat), allLate h mine low d n s = true →
+    ∀ i, s.testBit i = true → late h mine low d i = true := by
+  intro n
+  induction n with
+  | zero =>
+    intro s hs i hi
+    rw [show s = 0 from beq_iff.1 hs] at hi
+    simp at hi
+  | succ n ih =>
+    intro s hs i hi
+    have e : allLate h mine low d (n + 1) s = pick (Nat.beq s 0) true
+      (both (late h mine low d (Nat.log2 s)) (allLate h mine low d n (s ^^^ 2 ^ Nat.log2 s))) := rfl
+    rw [e] at hs
+    simp only [pick_iff, both_iff, beq_iff, and_true] at hs
+    rcases hs with rfl | ⟨_, h1, h2⟩
+    · simp at hi
+    · by_cases k : i = Nat.log2 s
+      · rw [k]; exact h1
+      · refine ih _ h2 i ?_
+        rw [Nat.testBit_xor, hi, Nat.testBit_two_pow, decide_eq_false (Ne.symm k)]
+        rfl
+
+/-- The cells below a cell. -/
+theorem testBit_under {h c r c' r' : Nat} (hr : r ≤ h) (hr' : r' ≤ h) :
+    (under h (bit h c r)).testBit (bit h c' r') = true ↔ c' = c ∧ r' < r := by
+  have e1 : bit h c r % (h + 1) = r := by
+    rw [bit, Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt (by omega)]
+  have e2 : bit h c r / (h + 1) = c := by
+    rw [bit, Nat.mul_comm, Nat.mul_add_div (by omega), Nat.div_eq_of_lt (by omega), Nat.add_zero]
+  have e : under h (bit h c r) = column h (bit h c r % (h + 1)) (bit h c r / (h + 1)) := rfl
+  rw [e, e1, e2, testBit_column (by omega) hr']
 
 /-- `withPairs` makes sure that the columns are different and not full, and collects their landing cells. -/
 theorem withPairs_sound {w h : Nat} {p : Player} {b : Board} {mine opp next : Nat} {k : Nat → Bool}
@@ -338,49 +372,51 @@ theorem inPair_of_mem_cols {l : List (Nat × Nat)} {c : Nat} (hh : c ∈ cols l)
   · exact ⟨b, .inl h1⟩
   · exact ⟨a, .inr h1⟩
 
-/-- A line of the opponent with both cells of a pair is impossible. -/
-theorem no_blocked_line {w h : Nat} {p : Player} {b b' : Board} {mine opp next theirs q : Nat}
-    (hs : Shows w h p b mine opp next) (hf : Fits w h b')
+/-- A line of the opponent has both cells of a pair, which is impossible, or it's one of those that `rest` is
+about. -/
+theorem line_not_blocked {w h : Nat} {p : Player} {b b' : Board} {mine opp next theirs q : Nat}
+    {rest : Nat → Nat → Bool} (hs : Shows w h p b mine opp next) (hf : Fits w h b')
     (hq : ∀ x, x ∈ pairList (w + 1) q → b.Legal w h x.1 ∧ b.Legal w h x.2)
-    (hvert : hit 1 theirs = false) (hb₁ : blocked h next (h + 1) (w + 1) q (linesIn (h + 1) theirs) = true)
-    (hb₂ : blocked h next (h + 2) (w + 1) q (linesIn (h + 2) theirs) = true)
-    (hb₃ : blocked h next h (w + 1) q (linesIn h theirs) = true)
+    (hvert : hit 1 theirs = false)
+    (hb₁ : blocked h next (h + 1) (rest (h + 1)) (w + 1) q (linesIn (h + 1) theirs) = true)
+    (hb₂ : blocked h next (h + 2) (rest (h + 2)) (w + 1) q (linesIn (h + 2) theirs) = true)
+    (hb₃ : blocked h next h (rest h) (w + 1) q (linesIn h theirs) = true)
     (hin : ∀ c r, b'.Has p.other c r → theirs.testBit (bit h c r) = true)
     (hone : ∀ c d, InPair (pairList (w + 1) q) c d → b'.Has p.other c (b c).length →
-      ¬b'.Has p.other d (b d).length) : ¬b'.Four w h p.other := by
-  intro h4
+      ¬b'.Has p.other d (b d).length) (h4 : b'.Four w h p.other) :
+    ∃ d i s, rest d s = true ∧ s.testBit i = true ∧
+      ∀ k, k < 4 → ∃ c r, r ≤ h ∧ i + k * d = bit h c r ∧ b'.Has p.other c r := by
   obtain ⟨d, i, hd, h0, h1, h2, h3⟩ := line_of_board
     (P := fun i => theirs.testBit i = true ∧ ∃ c r, r ≤ h ∧ i = bit h c r ∧ b'.Has p.other c r)
     (fun c r hh => ⟨hin c r hh, c, r, by have := hf.has hh; omega, rfl, hh⟩) h4
-  have hall : ∀ k, k < 4 → theirs.testBit (i + k * d) = true ∧
-      ∃ c r, r ≤ h ∧ i + k * d = bit h c r ∧ b'.Has p.other c r := by
+  have hall : ∀ k, k < 4 → ∃ c r, r ≤ h ∧ i + k * d = bit h c r ∧ b'.Has p.other c r := by
     intro k hk
     match k, hk with
-    | 0, _ => simpa using h0
-    | 1, _ => simpa using h1
-    | 2, _ => exact h2
-    | 3, _ => exact h3
+    | 0, _ => simpa using h0.2
+    | 1, _ => simpa using h1.2
+    | 2, _ => exact h2.2
+    | 3, _ => exact h3.2
   have hi : (linesIn d theirs).testBit i = true := testBit_linesIn.2 ⟨h0.1, h1.1, h2.1, h3.1⟩
-  have hbl : ∀ s, blocked h next d (w + 1) q s = true → s.testBit i = true → False := by
+  have hbl : ∀ s, blocked h next d (rest d) (w + 1) q s = true → s.testBit i = true →
+      ∃ s, rest d s = true ∧ s.testBit i = true := by
     intro s hb hi
-    obtain ⟨x, hx, ⟨k, hk, e⟩, ⟨k', hk', e'⟩⟩ := blocked_sound hs (w + 1) q s hq hb i hi
+    refine (blocked_sound hs (w + 1) q s hq hb i hi).resolve_left ?_
+    rintro ⟨x, hx, ⟨k, hk, e⟩, ⟨k', hk', e'⟩⟩
     have has : ∀ k c, k < 4 → i + k * d = bit h c (b c).length → b'.Has p.other c (b c).length := by
       intro k c hk e
-      obtain ⟨_, c', r, hr, e', hh⟩ := hall k hk
+      obtain ⟨c', r, hr, e', hh⟩ := hall k hk
       obtain ⟨rfl, rfl⟩ := (bit_inj (hs.fits.height c) hr).1 (e.symm.trans e')
       exact hh
     exact hone x.1 x.2 (.inl hx) (has k _ hk e) (has k' _ hk' e')
   rcases hd with rfl | rfl | rfl | rfl
-  · exact hit_eq_false hvert i ⟨h0.1, h1.1, h2.1, h3.1⟩
-  · exact hbl _ hb₁ hi
-  · exact hbl _ hb₂ hi
-  · exact hbl _ hb₃ hi
-
-/-! ## The check of a plan is right -/
+  · exact (hit_eq_false hvert i ⟨h0.1, h1.1, h2.1, h3.1⟩).elim
+  · obtain ⟨s, h5, h6⟩ := hbl _ hb₁ hi; exact ⟨_, i, s, h5, h6, hall⟩
+  · obtain ⟨s, h5, h6⟩ := hbl _ hb₂ hi; exact ⟨_, i, s, h5, h6, hall⟩
+  · obtain ⟨s, h5, h6⟩ := hbl _ hb₃ hi; exact ⟨_, i, s, h5, h6, hall⟩
 
 theorem plan_holds {w h : Nat} {win : Bool} {p : Player} {b : Board} {mine opp next q : Nat}
     (hs : Shows w h p b mine opp next) (hp : plan w h win mine opp next q = true)
-    (h4 : win = true → ¬b.Four w h p) : Holds w h win p b := by
+    (h4 : ¬b.Four w h p) : Holds w h win p b := by
   -- unfold the checker
   obtain ⟨cells, hp, hlegal, hnd, _, hcells⟩ := withPairs_sound hs (w + 1) q 0 [] (by simp) hp
   generalize hl : pairList (w + 1) q = l at hlegal hnd hcells
@@ -391,9 +427,9 @@ theorem plan_holds {w h : Nat} {win : Bool} {p : Player} {b : Board} {mine opp n
   generalize ht : (opp ||| cells) ||| low = theirs
   generalize ho : mine ||| (low <<< 1) = ours
   have hp : low ||| rows h (h - 1) w = rows h (h - 1) w ∧ low &&& (low <<< 1) = 0 ∧ hit 1 theirs = false ∧
-      blocked h next (h + 1) (w + 1) q (linesIn (h + 1) theirs) = true ∧
-      blocked h next (h + 2) (w + 1) q (linesIn (h + 2) theirs) = true ∧
-      blocked h next h (w + 1) q (linesIn h theirs) = true ∧
+      blocked h next (h + 1) (allLate h mine low (h + 1) 64) (w + 1) q (linesIn (h + 1) theirs) = true ∧
+      blocked h next (h + 2) (allLate h mine low (h + 2) 64) (w + 1) q (linesIn (h + 2) theirs) = true ∧
+      blocked h next h (allLate h mine low h 64) (w + 1) q (linesIn h theirs) = true ∧
       pick win (pick (four h ours) true (both (some? q) (both (four h (ours ||| landing h next (q % 32)))
         (four h (ours ||| landing h next (q / 32 % 32)))))) true = true := by
     subst hgo hstart hlow ht ho
@@ -509,7 +545,7 @@ theorem plan_holds {w h : Nat} {win : Bool} {p : Player} {b : Board} {mine opp n
     refine { symm := InPair.symm, unique := pair_unique hnd, irrefl := pair_irrefl hnd,
              legal := fun hh => (hcol hh).2, room := room, apart := apart, goes_on := goes_on,
              first := fun {c d} hh hi => ?_, second := fun {c d} hh hlt => ?_, mem := fun i hi => ?_,
-             cell := their_cell, safe := fun b' hf hin hone h4 => ?_,
+             cell := their_cell, safe := fun b' hf hin hone hm hab hp4 h4 => ?_,
              line := fun hwin b' hf hm hab hone => ?_ }
     · have := above c _ (hs.fits.height c) hi
       rw [ite_eq_left (hcol hh).1] at this
@@ -517,7 +553,35 @@ theorem plan_holds {w h : Nat} {win : Bool} {p : Player} {b : Board} {mine opp n
     · refine start_low _ ((start_iff c _ (by omega)).2 ⟨⟨(hcol hh).2.1, ?_⟩, hlt⟩)
       rw [ite_eq_left (hcol hh).1]
     · rw [← ht, Nat.testBit_or, hi, Bool.or_true]
-    · exact no_blocked_line hs hf (by rw [hl]; exact hlegal) hvert hb₁ hb₂ hb₃ hin (by rw [hl]; exact hone) h4
+    · -- a line that `late` says yes to: `p` would have one by now
+      obtain ⟨d, i, s, hr, hi, hall⟩ := line_not_blocked (rest := fun d => allLate h mine low d 64) hs hf
+        (by rw [hl]; exact hlegal) hvert hb₁ hb₂ hb₃ hin (by rw [hl]; exact hone) h4
+      have hlate := allLate_sound _ _ hr i hi
+      refine hp4 (board_of_four hf (fun c r hr hi => ?_) hlate)
+      have hi : (mine ||| ((low &&& ((under h i ||| under h (i + d)) ||| (under h (i + 2 * d) |||
+          under h (i + 3 * d)))) <<< 1)).testBit (bit h c r) = true := hi
+      rw [Nat.testBit_or, Bool.or_eq_true, Nat.testBit_shiftLeft, Bool.and_eq_true, decide_eq_true_eq] at hi
+      rcases hi with hi | ⟨h1, hi⟩
+      · exact hm c r hr hi
+      · obtain ⟨c', s', hs', e⟩ := exists_bit h (bit h c r - 1)
+        rw [e, Nat.testBit_and, Bool.and_eq_true, Nat.testBit_or, Nat.testBit_or, Nat.testBit_or,
+          Bool.or_eq_true, Bool.or_eq_true, Bool.or_eq_true] at hi
+        obtain ⟨hlo, hu⟩ := hi
+        have := (room c' s' hs' hlo).2
+        have : bit h c r = bit h c' (s' + 1) := by rw [bit_up]; omega
+        obtain ⟨rfl, rfl⟩ := (bit_inj hr (by omega)).1 this
+        have hbelow : ∀ k, k < 4 → (under h (i + k * d)).testBit (bit h c s') = true →
+            b'.Has p c (s' + 1) := by
+          intro k hk hu
+          obtain ⟨c'', r'', hr'', e'', hh⟩ := hall k hk
+          rw [e''] at hu
+          obtain ⟨rfl, hlt⟩ := (testBit_under hr'' hs').1 hu
+          exact hab c s' r'' hlo hlt hh
+        rcases hu with (hu | hu) | hu | hu
+        · exact hbelow 0 (by omega) (by simpa using hu)
+        · exact hbelow 1 (by omega) (by simpa using hu)
+        · exact hbelow 2 (by omega) hu
+        · exact hbelow 3 (by omega) hu
     · -- `p`'s line
       have hours : ∀ c r, r ≤ h → ours.testBit (bit h c r) = true → b'.Has p c r := by
         intro c r hr hi
@@ -663,13 +727,17 @@ theorem safe_pairs_holds {w h : Nat} {p : Player} {b : Board} {mine opp next q :
   simp only [both_iff, Bool.not_eq_true'] at hp
   obtain ⟨hvert, hb₁, hb₂, hb₃⟩ := hp
   refine Blocks.holds hnd (fun c d hh => hh.elim (fun k => (hlegal _ k).1) fun k => (hlegal _ k).2)
-    (fun b' hf hin hone => no_blocked_line hs hf hlegal hvert hb₁ hb₂ hb₃ (fun c r hh => ?_) hone) _ b rfl
+    (fun b' hf hin hone h4 => ?_) _ b rfl
     ⟨hs.fits, fun c r hr hi => (hs.mine c r hr).1 hi, fun c d _ => .inl ⟨rfl, rfl⟩⟩
-  have hfit := hf.has hh
-  have e : (rows h h w ^^^ mine).testBit (bit h c r) = true := by
+  have hin' : ∀ c r, b'.Has p.other c r → (rows h h w ^^^ mine).testBit (bit h c r) = true := by
+    intro c r hh
+    have hfit := hf.has hh
     rw [Nat.testBit_xor, (testBit_rows (by omega) (by omega)).2 hfit, Bool.eq_false_iff.2 (hin c r hh)]
     rfl
-  exact e
+  obtain ⟨_, i, s, hr, hi, _⟩ := line_not_blocked (rest := fun _ s => Nat.beq s 0) hs hf hlegal hvert hb₁ hb₂ hb₃
+    hin' hone h4
+  rw [show s = 0 from beq_iff.1 hr] at hi
+  simp at hi
 
 /-! ## Mirror images -/
 
@@ -934,7 +1002,7 @@ theorem reply_holds {w h : Nat} {win : Bool} {p : Player} {t : Table} {b : Board
     exact ht _ _ _ _ _ (by rwa [empties_flip]) hf hs'.flip (fun k' => k k'.flip)
   | 2 =>
     obtain ⟨hm, hr⟩ := both_iff.1 hr
-    exact go (some?_iff.1 hm) fun k4 _ hs' _ _ => plan_holds hs' hr (fun _ => k4)
+    exact go (some?_iff.1 hm) fun k4 _ hs' _ _ => plan_holds hs' hr k4
   | kind + 3 =>
     obtain ⟨hm, hr⟩ := both_iff.1 hr
     obtain ⟨hw, hd⟩ := both_iff.1 hr

@@ -11,4 +11,8 @@ import Connect4.TallChecker
 import Connect4.Wide
 import Connect4.OneRow
 import Connect4.Low
+import Connect4.Endless
+import Connect4.Column
+import Connect4.Paving
+import Connect4.Kind
 import Connect4.Tactic

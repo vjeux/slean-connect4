@@ -2,7 +2,7 @@
 
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
-like every board with up to five columns, or every board with two rows and at least 22 columns.
+like every board with up to five columns, every board with two rows, and boards that never end.
 
 ```lean
 /-- The board you can buy, seven columns and six rows: the first player wins. -/
@@ -41,13 +41,11 @@ theorem draw_up_to_five_columns {w h : Nat} (hw : w ≤ 5) : Draw w h
 theorem draw_one_row (w : Nat) : Draw w 1
 ```
 
-**With two rows it's a draw up to 13 columns, and from 22 columns on the second player wins.** The boards in
-between aren't settled here, but the first player can't win on any of them.
+**With two rows it's a draw up to 16 columns, and from 17 columns on the second player wins.** That's all the
+boards with two rows.
 
 ```lean
-theorem draw_two_rows {w : Nat} (hw : w ≤ 13) : Draw w 2
-theorem second_wins_two_rows {w : Nat} (hw : 22 ≤ w) : SecondWins w 2
-theorem not_firstWins_two_rows (w : Nat) : ¬FirstWins w 2
+theorem two_rows (w : Nat) : (w ≤ 16 ∧ Draw w 2) ∨ (17 ≤ w ∧ SecondWins w 2)
 ```
 
 **With three rows** only one player can possibly win: the second one if the number of columns is even, and the
@@ -58,23 +56,33 @@ theorem not_firstWins_low {w h : Nat} (h3 : h ≤ 3) (he : w * h % 2 = 0) : ¬Fi
 theorem not_secondWins_low {w h : Nat} (h3 : h ≤ 3) (ho : w * h % 2 = 1) : ¬SecondWins w h
 ```
 
+**Without an end it's a draw.** The board can go on for ever to one side or to both, with any number of rows or
+without a top, or it can have any number of columns and no top. A game may go on for ever there, so a draw means
+that each player can make sure that the other one never gets four in a row, however long they play.
+
+```lean
+theorem draw_plane {height : Option Nat} (h : height ≠ some 0) : Draw (plane height)
+theorem draw_halfPlane {height : Option Nat} (h : height ≠ some 0) : Draw (halfPlane height)
+theorem draw_tower {w : Nat} (h : 0 < w) : Draw (tower w)
+```
+
 **Which of the three it is on other boards,** as far as it's proved here (`1` the first player wins, `2` the
 second player wins, `=` a draw):
 
-| rows ↓ columns → | 1 to 5 | 6 | 7 | 8 | 9 | 10 | 11 to 13 | 14 to 21 | 22 and more |
+| rows ↓ columns → | 1 to 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 to 16 | 17 and more |
 |---|---|---|---|---|---|---|---|---|---|
 | **1** | = | = | = | = | = | = | = | = | = |
-| **2** | = | = | = | = | = | = | = | | 2 |
+| **2** | = | = | = | = | = | = | = | = | 2 |
 | **3** | = | = | = | = | = | = | | | |
-| **4** | = | 2 | = | 2 | 2 | 2 * | | | |
-| **5** | = | = | = | 1 | 1 * | | | | |
+| **4** | = | 2 | = | 2 | 2 | 2 * | 2 * | | |
+| **5** | = | = | = | 1 | 1 * | 1 * | | | |
 | **6** | = | 2 | **1** | 2 * | | | | | |
-| **7** | = | 1 | = * | | | | | | |
-| **8** | = | 2 | | | | | | | |
+| **7** | = | 1 | = * | 1 * | | | | | |
+| **8** | = | 2 | 1 * | | | | | | |
 | **9** | = | 1 | | | | | | | |
 | **10 and more** | = | | | | | | | | |
 
-An empty cell isn't proved here. The four boards with a `*` take longer, so `lake build` leaves them out.
+An empty cell isn't proved here. The boards with a `*` take longer, so `lake build` leaves them out.
 
 ## The pattern
 
@@ -85,11 +93,12 @@ looks like this:
 
 - **Up to five columns: a draw.** That's proved, see above.
 - **One row: a draw.** That's proved, too.
-- **Two rows: a draw, until the board gets very wide.** From 22 columns on, the second player wins. We found no
-  trace of this in the literature. On an endless board Connect Four is a draw
-  ([Yamaguchi, Yamaguchi, Tanaka and Kaneko](https://doi.org/10.1007/978-3-642-31866-5_18), 2012). A wide board
-  is different because it runs out of cells: in the end the first player has to make a move they'd rather not
-  make, and the second player's strategy here waits for that.
+- **Two rows: a draw, until the board gets very wide.** From 17 columns on, the second player wins. That's proved,
+  and we found no trace of it in the literature.
+- **Endless boards: a draw.** That's proved, too.
+  [Yamaguchi, Yamaguchi, Tanaka and Kaneko](https://doi.org/10.1007/978-3-642-31866-5_18) had shown it in 2012 for
+  boards without an end to the side. A very wide board is different because it runs out of cells: in the end the
+  first player has to make a move they'd rather not make.
 - **Three rows: a draw** on every board that was solved. Whether that changes on wider boards, too, is open.
 - **Six columns:** the second player wins if the number of rows is even and at least 4, and the first player
   if it's odd and at least 7. Five rows are a draw.
@@ -104,7 +113,8 @@ can end.
 
 ## What you have to trust
 
-One file: [Connect4/Rules.lean](Connect4/Rules.lean), 141 lines with the comments. It says what a board is,
+One file: [Connect4/Rules.lean](Connect4/Rules.lean), 141 lines with the comments. (For the endless boards it's the
+first half of [Connect4/Endless.lean](Connect4/Endless.lean).) It says what a board is,
 where a disc lands, what four in a row means, how a game between two strategies goes, and what it means
 that a player can always win. If you agree that this is Connect Four, the rest is Lean's business.
 
@@ -125,11 +135,11 @@ lake build
 lake env lean Audit.lean
 ```
 
-`lean-toolchain` names the version of slean, and elan fetches it. The build takes three minutes if each board
-gets a processor of its own, and about twenty minutes on a single one. The standard board alone takes
-40 seconds (`lake build Boards.B7x6`). The last command prints the axioms.
+`lean-toolchain` names the version of slean, and elan fetches it. The build takes about six
+minutes if each board gets a processor of its own, and about twenty minutes on a single one. The standard board
+alone takes 20 seconds (`lake build Boards.B7x6`). The last command prints the axioms.
 
-The four boards with a `*` have to be asked for. They take 6 to 19 minutes each:
+The boards with a `*` have to be asked for. They take 2 to 50 minutes each:
 
 ```
 lake build Large
@@ -142,15 +152,21 @@ You can't try all games: the standard board has 4,531,985,219,092 positions. But
 player wins it's enough to know one good answer to everything the second player might do, and most
 positions don't have to be played to the end.
 
-**Answer on top.** Wherever your opponent drops a disc, drop yours on it. Then it's known who gets which
-cell, and one look at the two sets of cells tells how the game will end. If the opponent gets no line of
-four this way, and you do, nothing else needs to be checked. A plan like that may have one exception: the
-first disc in one of two chosen columns is answered in the other one. [Connect4/Plan.lean](Connect4/Plan.lean)
-proves that such plans work.
+**Plans.** Many positions don't need a table, because one simple rule plays the rest of the game:
 
-**A strategy** is a table of positions with an answer to each move of the opponent. For the standard board
-it has 65,203 positions, and in each other one a plan takes over. As text it's 176,775 digits, each of them
-a column: [strategies/7x6-first-wins.txt](strategies/7x6-first-wins.txt).
+- **Answer on top.** Wherever your opponent drops a disc, drop yours on it. Then it's known who gets which cell, and
+  one look at the two sets of cells tells how the game will end.
+- **Pairs.** That goes wrong in a column with an odd number of empty cells, because the last one has nothing on top
+  of it. So these columns are paired up: the first disc in one of them is answered in the other. The opponent never
+  gets both cells of such a pair, so a line with both of them in it is no danger.
+- **Too late.** A line of the opponent does no harm if you have one before they can complete it.
+- **Blocking.** If you only want not to lose, it's enough to have a pair in every line the opponent could still get.
+
+[Connect4/Plan.lean](Connect4/Plan.lean) and [Connect4/Soundness.lean](Connect4/Soundness.lean) prove that this works.
+
+**A strategy** is a table of positions with an answer to each move of the opponent. For the standard board it has
+30,615 positions, and in each other one a plan takes over. As text it's 84,517 digits, each of them a column:
+[strategies/7x6-first-wins.txt](strategies/7x6-first-wins.txt).
 
 **The checker** ([Connect4/Checker.lean](Connect4/Checker.lean)) goes through the table and makes sure that
 every answer leads to a win, to a plan, or to another position of the table.
@@ -172,7 +188,13 @@ and a disc in one of them is answered in the other. So the opponent never gets t
 pair, and no line of theirs can leave the window by more than one cell.
 [Connect4/Wide.lean](Connect4/Wide.lean) proves that a win in the window is a win on the whole board, however
 wide it is. With two rows the second player wins in a window of 11 columns if the first disc of the game is
-somewhere else. Two more windows, of 12 and of 13 columns, take care of first discs near the middle.
+somewhere else. Four more windows, of 12, 13 and 15 columns, take care of first discs near the middle.
+
+**Boards without an end.** Cut the board into strips of five columns and answer every disc in the strip where it
+was dropped. In the three lowest rows of a strip a table says what to do, and above them the answer goes on top. A
+line can cross the border between two strips, so for each such line one of the two makes sure that the opponent
+doesn't get all of its part. The largest table has 585 positions
+([Connect4/Kind.lean](Connect4/Kind.lean), [Boards/Endless.lean](Boards/Endless.lean)).
 
 **The search** ([Search/](Search/)) finds the strategies. It's a proof-number search, also in Lean, and
 nothing depends on it being right. For small boards you don't even need a file:
@@ -192,15 +214,17 @@ lake exe solve window 11 outside 5 strategies/window-11.txt
 
 ## What was known
 
-- James D. Allen and Victor Allis solved the standard board in 1988, independently of each other. The two
-  plans above are the first rules in [Allis's thesis](https://tromp.github.io/c4/connect4_thesis.pdf),
-  "claimeven" and "baseinverse".
+- James D. Allen and Victor Allis solved the standard board in 1988, independently of each other. Answering on top,
+  pairs and blocking are rules from [Allis's thesis](https://tromp.github.io/c4/connect4_thesis.pdf).
 - [John Tromp](https://tromp.github.io/c4/c4.html) computed who wins on all boards with columns + rows ≤ 15,
   and on 8×8. [Christophe Steininger](https://github.com/ChristopheSteininger/c4) went on to
   columns + rows = 16 and some larger ones.
+- The smallest solution of the standard board that we know is [WeakC4](https://github.com/2swap/WeakC4): 654
+  positions, and 72 small diagrams that say how to play on. It's checked by a program that plays every game.
 - For boards with [five](https://github.com/wugang6812/five-column-connect-four) and
-  [six](https://github.com/wugang6812/six-column-connect-four) columns and any number of rows, there are Lean
-  proofs by wugang6812, and for the standard board there's a program with a proof in Rattle by
+  [six](https://github.com/wugang6812/six-column-connect-four) columns and any number of rows, there are Lean proofs
+  by wugang6812, also for boards with that many columns and no top. That a line can come too late is from there. For
+  the standard board there's a program with a proof in Rattle by
   [raid-teyar](https://github.com/raid-teyar/connect-four-proof).
 
 ## License

@@ -86,16 +86,33 @@ noncomputable def linesAt (d x : Nat) : Nat :=
   let y := x |. (x >>. d)
   y |. (y >>. Nat.add d d)
 
-/-- Does each of these lines, in the direction `d`, contain both cells of a pair? `s` has their first cells. -/
-noncomputable def blocked (h next d n : Nat) : Nat → Nat → Bool :=
-  Nat.rec (motive := fun _ => Nat → Nat → Bool) (fun _ s => Nat.beq s 0)
-    (fun _ more q s => pick (Nat.beq s 0) true <| pick (Nat.beq q 0) false <|
+/-- Does each of these lines, in the direction `d`, contain both cells of a pair? `s` has their first cells. If not,
+`rest` has to hold for those that are left. -/
+noncomputable def blocked (h next d : Nat) (rest : Nat → Bool) (n : Nat) : Nat → Nat → Bool :=
+  Nat.rec (motive := fun _ => Nat → Nat → Bool) (fun _ s => rest s)
+    (fun _ more q s => pick (Nat.beq s 0) true <| pick (Nat.beq q 0) (rest s) <|
       let a := linesAt d (landing h next (Nat.mod q 32))
       let b := linesAt d (landing h next (Nat.mod (Nat.div q 32) 32))
       more (Nat.div q 1024) (s ^. (s &. (a &. b)))) n
 
+/-- The cells below the cell with bit `i`, in the same column. -/
+def under (h i : Nat) : Nat := column h (Nat.mod i (Nat.add h 1)) (Nat.div i (Nat.add h 1))
+
+/-- A line of the opponent starts at bit `i`, in the direction `d`. Does `p` have a line before the opponent can
+complete this one? By then the cells below it are taken, and `p` has answered on top of those in `low`. -/
+noncomputable def late (h mine low d i : Nat) : Bool :=
+  let below := (under h i |. under h (Nat.add i d)) |.
+    (under h (Nat.add i (Nat.mul 2 d)) |. under h (Nat.add i (Nat.mul 3 d)))
+  four h (mine |. ((low &. below) <<. 1))
+
+/-- Are all these lines late, at most `n`? `s` has their first cells. -/
+noncomputable def allLate (h mine low d n : Nat) : Nat → Bool :=
+  Nat.rec (motive := fun _ => Nat → Bool) (fun s => Nat.beq s 0)
+    (fun _ more s => pick (Nat.beq s 0) true <|
+      both (late h mine low d (Nat.log2 s)) (more (s ^. Nat.pow 2 (Nat.log2 s)))) n
+
 /-- Does the plan with the pairs in `q` work, with the opponent to move? The opponent gets the cells `low` for sure
-and one cell of each pair, so there may be no line without a whole pair in it. `p` gets the cells above `low` and
+and one cell of each pair, so a line has to contain a whole pair, or it has to be late. `p` gets the cells above `low` and
 the other cell of each pair. If `p` has to win, that gives a line, or either cell of the first pair does. A column
 where `p` completes a line goes no further. -/
 noncomputable def plan (w h : Nat) (win : Bool) (mine opp next q : Nat) : Bool :=
@@ -109,9 +126,9 @@ noncomputable def plan (w h : Nat) (win : Bool) (mine opp next q : Nat) : Bool :
   both (Nat.beq (low |. top) top) <|
   both (Nat.beq (low &. (low <<. 1)) 0) <|
   both (Bool.not (hit 1 theirs)) <|
-  both (blocked h next (Nat.add h 1) (Nat.succ w) q (linesIn (Nat.add h 1) theirs)) <|
-  both (blocked h next (Nat.add h 2) (Nat.succ w) q (linesIn (Nat.add h 2) theirs)) <|
-  both (blocked h next h (Nat.succ w) q (linesIn h theirs)) <|
+  both (blocked h next (Nat.add h 1) (allLate h mine low (Nat.add h 1) 64) (Nat.succ w) q (linesIn (Nat.add h 1) theirs)) <|
+  both (blocked h next (Nat.add h 2) (allLate h mine low (Nat.add h 2) 64) (Nat.succ w) q (linesIn (Nat.add h 2) theirs)) <|
+  both (blocked h next h (allLate h mine low h 64) (Nat.succ w) q (linesIn h theirs)) <|
   pick win (pick (four h ours) true <| both (some? q) <|
     both (four h (ours |. landing h next (Nat.mod q 32)))
       (four h (ours |. landing h next (Nat.mod (Nat.div q 32) 32)))) true
@@ -122,9 +139,9 @@ noncomputable def safe (w h : Nat) (mine next q : Nat) : Bool :=
   withPairs h next (Nat.succ w) q 0 fun _ =>
   let theirs := rows h h w ^. mine
   both (Bool.not (hit 1 theirs)) <|
-  both (blocked h next (Nat.add h 1) (Nat.succ w) q (linesIn (Nat.add h 1) theirs)) <|
-  both (blocked h next (Nat.add h 2) (Nat.succ w) q (linesIn (Nat.add h 2) theirs))
-    (blocked h next h (Nat.succ w) q (linesIn h theirs))
+  both (blocked h next (Nat.add h 1) (fun s => Nat.beq s 0) (Nat.succ w) q (linesIn (Nat.add h 1) theirs)) <|
+  both (blocked h next (Nat.add h 2) (fun s => Nat.beq s 0) (Nat.succ w) q (linesIn (Nat.add h 2) theirs))
+    (blocked h next h (fun s => Nat.beq s 0) (Nat.succ w) q (linesIn h theirs))
 
 /-! ## Tables -/
 

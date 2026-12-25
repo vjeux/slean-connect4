@@ -159,7 +159,10 @@ structure Plan (w h : Nat) (win : Bool) (p : Player) (s : Board) (R : Nat → Na
   mem : ∀ i, low.testBit i = true → theirs.testBit i = true
   cell : ∀ {c d}, R c d → theirs.testBit (bit h c (s c).length) = true
   safe : ∀ b : Board, Fits w h b → (∀ c r, b.Has p.other c r → theirs.testBit (bit h c r) = true) →
-    (∀ c d, R c d → b.Has p.other c (s c).length → ¬b.Has p.other d (s d).length) → ¬b.Four w h p.other
+    (∀ c d, R c d → b.Has p.other c (s c).length → ¬b.Has p.other d (s d).length) →
+    (∀ c r, r ≤ h → mine.testBit (bit h c r) = true → b.Has p c r) →
+    (∀ c r r', low.testBit (bit h c r) = true → r < r' → b.Has p.other c r' → b.Has p c (r + 1)) →
+    ¬b.Four w h p → ¬b.Four w h p.other
   /-- What `p` gets has a line, if we need one. -/
   line : win = true → ∀ b : Board, Fits w h b →
     (∀ c r, r ≤ h → mine.testBit (bit h c r) = true → b.Has p c r) →
@@ -178,6 +181,15 @@ structure Running (w h : Nat) (p : Player) (s : Board) (R : Nat → Nat → Prop
     (b.Has p.other c (s c).length ∧ b.Has p d (s d).length)
   next : ∀ c, b.Legal w h c → low.testBit (bit h c (b c).length) = true ∨ ∃ d, R c d ∧ b c = s c
 
+/-- A disc of one player gives no line to the other one. -/
+theorem not_four_drop {w h : Nat} {p q : Player} {b : Board} {d : Nat} (hpq : p ≠ q) (h4 : ¬b.Four w h p) :
+    ¬(b.drop q d).Four w h p := by
+  have old : ∀ c r, (b.drop q d).Has p c r → b.Has p c r := fun c r hh =>
+    (has_drop.1 hh).resolve_right fun k => hpq k.1
+  rintro ⟨c, hc, r, hr, k⟩
+  exact h4 ⟨c, hc, r, hr, k.imp (fun k i hi => old _ _ (k i hi)) (Or.imp (fun k i hi => old _ _ (k i hi))
+    (Or.imp (fun k i hi => old _ _ (k i hi)) fun k i hi => old _ _ (k i hi)))⟩
+
 /-- There's no disc on top of a column. -/
 theorem not_has_top {b : Board} {q : Player} {c : Nat} : ¬b.Has q c (b c).length := fun hh =>
   absurd hh.lt (Nat.lt_irrefl _)
@@ -188,9 +200,11 @@ variable {w h : Nat} {win : Bool} {p : Player} {s b : Board} {R : Nat → Nat �
 
 /-- The opponent's disc in column `c` doesn't complete a line. -/
 theorem Running.quiet (hp : Plan w h win p s R mine low theirs) (hr : Running w h p s R mine low theirs b)
-    (hc : b.Legal w h c) (ht : theirs.testBit (bit h c (b c).length) = true) :
+    (hc : b.Legal w h c) (ht : theirs.testBit (bit h c (b c).length) = true) (h4 : ¬b.Four w h p) :
     ¬(b.drop p.other c).Four w h p.other := by
-  refine hp.safe _ (hr.fits.drop hc) (fun x r hh => ?_) fun x y hxy h1 h2 => ?_
+  refine hp.safe _ (hr.fits.drop hc) (fun x r hh => ?_) (fun x y hxy h1 h2 => ?_)
+    (fun x r hle hi => has_drop.2 (.inl (hr.mine x r hle hi))) (fun x r r' hi hlt hh => ?_)
+    (not_four_drop p.ne_other h4)
   · rcases has_drop.1 hh with hh | ⟨_, rfl, rfl⟩
     · exact hr.theirs _ _ hh
     · exact ht
@@ -205,6 +219,12 @@ theorem Running.quiet (hp : Plan w h win p s R mine low theirs) (hr : Running w 
       exact hp.irrefl hxy
     · exact not_has_both (has_drop.2 (.inl k)) h1
     · exact not_has_both (has_drop.2 (.inl k)) h2
+  · have hle : r' ≤ (b x).length := by
+      rcases has_drop.1 hh with hh | ⟨_, rfl, rfl⟩
+      · exact Nat.le_of_lt hh.lt
+      · exact Nat.le_refl _
+    have := hr.fits.height x
+    exact has_drop.2 (.inl ((hr.above x r (by omega) hi).resolve_right (by omega)))
 
 /-- A round of answering on top. -/
 theorem Running.on_top (hp : Plan w h win p s R mine low theirs) (hr : Running w h p s R mine low theirs b)
@@ -332,7 +352,7 @@ theorem Running.across (hp : Plan w h win p s R mine low theirs) (hr : Running w
 
 /-- **A plan reaches the goal.** -/
 theorem Running.holds (hp : Plan w h win p s R mine low theirs) : ∀ (n : Nat) (b : Board),
-    empties h b w = n → Running w h p s R mine low theirs b → (win = true → ¬b.Four w h p) →
+    empties h b w = n → Running w h p s R mine low theirs b → ¬b.Four w h p →
     Holds w h win p b := by
   intro n
   induction n using Nat.strongRecOn with
@@ -345,7 +365,7 @@ theorem Running.holds (hp : Plan w h win p s R mine low theirs) : ∀ (n : Nat) 
       intro hno
       have full : ∀ c, c < w → h ≤ (b c).length :=
         fun c hc => Nat.le_of_not_lt fun hlt => hno ⟨c, hc, hlt⟩
-      refine h4 hwin (hp.line hwin b hr.fits hr.mine (fun c r hle hi => ?_) fun c d hcd => ?_)
+      refine h4 (hp.line hwin b hr.fits hr.mine (fun c r hle hi => ?_) fun c d hcd => ?_)
       · have k := hp.room c r hle hi
         have := full c k.1
         exact (hr.above c r hle hi).resolve_right (by omega)
@@ -366,15 +386,15 @@ theorem Running.holds (hp : Plan w h win p s R mine low theirs) : ∀ (n : Nat) 
         refine ⟨d, hd, ?_⟩
         by_cases k4 : ((b.drop p.other c).drop p d).Four w h p
         · exact .inl k4
-        · refine .inr (ih _ ?_ _ rfl (hr' k4) fun _ => k4)
+        · refine .inr (ih _ ?_ _ rfl (hr' k4) k4)
           have := empties_drop (p := p.other) hc
           have := empties_drop (p := p) hd
           omega
       rcases hr.next c hc with hlow | ⟨d, hcd, e⟩
       · obtain ⟨hd, hr'⟩ := hr.on_top hp hc hlow
-        exact ⟨hr.quiet hp hc (hp.mem _ hlow), .inr (go c hd hr')⟩
+        exact ⟨hr.quiet hp hc (hp.mem _ hlow) h4, .inr (go c hd hr')⟩
       · obtain ⟨hd, hr'⟩ := hr.across hp hc hcd e
-        exact ⟨hr.quiet hp hc (by rw [e]; exact hp.cell hcd), .inr (go d hd fun _ => hr')⟩
+        exact ⟨hr.quiet hp hc (by rw [e]; exact hp.cell hcd) h4, .inr (go d hd fun _ => hr')⟩
 
 end
 
