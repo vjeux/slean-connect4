@@ -388,20 +388,21 @@ def cell (H r c : Nat) : Nat := Nat.shiftLeft 1 (Nat.add (Nat.mul c (Nat.add H 1
 /-- Is this position, with the opponent to move, good for `p`? Of the kinds, `0` means that it's in the
 table, `1` that its mirror image is, and `2` that it's safe. -/
 noncomputable def settledTall (w k H : Nat) (t : Table) (kind mine opp next : Nat) : Bool :=
-  Nat.rec (motive := fun _ => Bool) (t.find (Nat.add mine next) mine opp next)
+  let n := Nat.mul w (Nat.add H 1)
+  Nat.rec (motive := fun _ => Bool) (t.find n (Nat.add mine next) mine opp next)
     (fun kind _ => Nat.rec (motive := fun _ => Bool)
       (let mm := mirror H w mine
        let mn := mirror H w next
-       t.find (Nat.add mm mn) mm (mirror H w opp) mn)
+       t.find n (Nat.add mm mn) mm (mirror H w opp) mn)
       (fun _ _ => safeNow w k H mine opp next) kind) kind
 
-/-- Is the reply `q` good? It's `p`'s turn. `q` has 4 bits for the column and 4 for the kind of position it
+/-- Is the reply `q` good? It's `p`'s turn. `q` has 5 bits for the column and 3 for the kind of position it
 leads to, as in `settledTall`. The kind `3` is for a position that's safe as it is: then `p` can do
 anything. If the lowest `k` cells of the column are taken, `p` drops a disc somewhere above them, which
 needs an odd number of empty cells there. -/
 noncomputable def replyTall (w k H : Nat) (t : Table) (mine opp next q : Nat) : Bool :=
-  let d := Nat.mod q 16
-  let kind := Nat.mod (Nat.div q 16) 16
+  let d := Nat.mod q 32
+  let kind := Nat.mod (Nat.div q 32) 8
   pick (Nat.beq kind 3) (safeNow w k H mine opp next) <|
   let m := next &. column H k d
   pick (some? m) (settledTall w k H t kind (mine |. m) opp (move next m (m <<. 1))) <|
@@ -409,13 +410,13 @@ noncomputable def replyTall (w k H : Nat) (t : Table) (mine opp next q : Nat) : 
   both (some? m) (settledTall w k H t kind mine opp (move next m (m >>. 1)))
 
 /-- Check one position of the table. A move of the opponent into row `k - 1` is checked twice: for the
-board that ends there, and for the higher ones, where `p` answers on top. Four more bits of the reply say
+board that ends there, and for the higher ones, where `p` answers on top. The highest bits of the reply say
 what kind of position that leads to. -/
 noncomputable def entryTall (w k H : Nat) (t : Table) (mine opp next replies : Nat) : Bool :=
   let wins := winning H mine &. rows H k w
   both (quiet w k H mine opp) <|
   columns (fun c =>
-    let q := Nat.mod (replies >>. (Nat.mul 16 c)) 65536
+    let q := Nat.mod (replies >>. (Nat.mul 18 c)) 262144
     let m := next &. column H k c
     pick (some? m)
       (let opp' := opp |. m
@@ -424,7 +425,7 @@ noncomputable def entryTall (w k H : Nat) (t : Table) (mine opp next replies : N
        pick (some? (wins &. next')) true <|
        both (replyTall w k H t mine opp' next' q) <|
        pick (some? (m &. cell H (Nat.sub k 1) c))
-         (settledTall w k H t (Nat.div q 4096) mine opp' (move next m (m <<. 2))) true)
+         (settledTall w k H t (Nat.div q 256) mine opp' (move next m (m <<. 2))) true)
       (let m := next &. cell H (Nat.add k 1) c
        pick (some? m)
          (pick (some? (wins &. next)) true
@@ -432,19 +433,20 @@ noncomputable def entryTall (w k H : Nat) (t : Table) (mine opp next replies : N
 
 /-- Check one entry of the table `t`. `H` has to be `k + 3`. -/
 noncomputable def Table.goodTall (w k H : Nat) (t : Table) (x : Nat) : Bool :=
-  entryTall w k H t (field x 0) (field x 64) (field x 128) (x >>. 192)
+  let n := Nat.mul w (Nat.add H 1)
+  entryTall w k H t (field n x 0) (field n x 1) (field n x 2) (x >>. Nat.mul n 3)
 
 /-- Does `t` have the empty board, for the second player? -/
 noncomputable def Table.secondTall (w H : Nat) (t : Table) : Bool :=
   let next := rows H 1 w
-  t.find next 0 0 next
+  t.find (Nat.mul w (Nat.add H 1)) next 0 0 next
 
 /-- Does `t` have the position after the first player's disc in column `c`? -/
 noncomputable def Table.firstTall (w k H c : Nat) (t : Table) : Bool :=
   let next := rows H 1 w
   let m := next &. column H k c
   let next := move next m (m <<. 1)
-  both (some? m) (t.find (Nat.add m next) m 0 next)
+  both (some? m) (t.find (Nat.mul w (Nat.add H 1)) (Nat.add m next) m 0 next)
 
 /-! ## The checker is right -/
 
@@ -552,7 +554,7 @@ theorem win_low {d r : Nat} (hb : Fits w h b)
 
 /-- What `settledTall` says is true, if the table is good for boards with fewer empty cells. -/
 theorem settledTall_sound {t : Table} {kind n : Nat} (hk : 2 ≤ k)
-    (hrec : ∀ (b' : Board) (key m o x : Nat), empties h b' w < n → t.find key m o x = true →
+    (hrec : ∀ (b' : Board) (key m o x : Nat), empties h b' w < n → t.find (w * (k + 3 + 1)) key m o x = true →
       Tall w k h p b' m o x → ¬b'.Four w h p → ¬b'.Four w h p.other → Holds w h false p b')
     (hn : empties h b w < n) (ht : Tall w k h p b mine opp next) (hp : ¬b.Four w h p)
     (hq : ¬b.Four w h p.other) (hs : settledTall w k (k + 3) t kind mine opp next = true) :
@@ -567,14 +569,14 @@ theorem settledTall_sound {t : Table} {kind n : Nat} (hk : 2 ≤ k)
 
 /-- A good reply is one after which `p` has won or can't lose. -/
 theorem replyTall_sound {t : Table} {q n : Nat} (hk : 2 ≤ k) (hh : k ≤ h) (hpar : (h - k) % 2 = 0)
-    (hrec : ∀ (b' : Board) (key m o x : Nat), empties h b' w < n → t.find key m o x = true →
+    (hrec : ∀ (b' : Board) (key m o x : Nat), empties h b' w < n → t.find (w * (k + 3 + 1)) key m o x = true →
       Tall w k h p b' m o x → ¬b'.Four w h p → ¬b'.Four w h p.other → Holds w h false p b')
     (hn : empties h b w ≤ n) (ht : Tall w k h p b mine opp next)
     (hq : ¬b.Four w h p.other) (hr : replyTall w k (k + 3) t mine opp next q = true) :
     (∀ d, ¬b.Legal w h d) ∨
       ∃ d, b.Legal w h d ∧ ((b.drop p d).Four w h p ∨ Holds w h false p (b.drop p d)) := by
   have fin : ∀ d mine' next', b.Legal w h d → Tall w k h p (b.drop p d) mine' opp next' →
-      settledTall w k (k + 3) t (Nat.mod (Nat.div q 16) 16) mine' opp next' = true →
+      settledTall w k (k + 3) t (Nat.mod (Nat.div q 32) 8) mine' opp next' = true →
       ∃ d, b.Legal w h d ∧ ((b.drop p d).Four w h p ∨ Holds w h false p (b.drop p d)) := by
     intro d mine' next' hd ht' hs
     refine ⟨d, hd, ?_⟩
@@ -603,7 +605,7 @@ theorem replyTall_sound {t : Table} {q n : Nat} (hk : 2 ≤ k) (hh : k ≤ h) (h
 `k` or an even number more. -/
 theorem tall_holds {t : Table} (hk : 2 ≤ k) (hh : k ≤ h) (hpar : (h - k) % 2 = 0)
     (ht : t.all (t.goodTall w k (k + 3)) = true) : ∀ (n : Nat) (b : Board) (key mine opp next : Nat),
-      empties h b w = n → t.find key mine opp next = true → Tall w k h p b mine opp next →
+      empties h b w = n → t.find (w * (k + 3 + 1)) key mine opp next = true → Tall w k h p b mine opp next →
       ¬b.Four w h p → ¬b.Four w h p.other → Holds w h false p b := by
   intro n
   induction n using Nat.strongRecOn with
@@ -613,7 +615,7 @@ theorem tall_holds {t : Table} (hk : 2 ≤ k) (hh : k ≤ h) (hpar : (h - k) % 2
     simp only [Table.goodTall, entryTall, both_iff, columns_iff, land_eq, lor_eq, shl_eq, shr_eq, Nat.mul_eq,
       Nat.add_eq, Nat.sub_eq] at he
     obtain ⟨hquiet, hcols⟩ := he
-    have hrec : ∀ (b' : Board) (key m o x : Nat), empties h b' w < n → t.find key m o x = true →
+    have hrec : ∀ (b' : Board) (key m o x : Nat), empties h b' w < n → t.find (w * (k + 3 + 1)) key m o x = true →
         Tall w k h p b' m o x → ¬b'.Four w h p → ¬b'.Four w h p.other → Holds w h false p b' :=
       fun b' key m o x h1 h2 h3 h4 h5 => ih _ h1 b' key m o x rfl h2 h3 h4 h5
     refine Holds.step (by simp) fun c hc => ?_
@@ -666,7 +668,7 @@ theorem tall_holds {t : Table} (hk : 2 ≤ k) (hh : k ≤ h) (hpar : (h - k) % 2
             hreply).imp (fun H => ⟨rfl, H⟩) id
         · -- row `k - 1`, and there's more above
           have hlk : (b c).length + 1 = k := by omega
-          have hcell : (field x 128 &&& column (k + 3) k c) &&& cell (k + 3) (k - 1) c ≠ 0 := by
+          have hcell : (field (w * (k + 3 + 1)) x 2 &&& column (k + 3) k c) &&& cell (k + 3) (k - 1) c ≠ 0 := by
             rw [ne_zero_iff]
             refine ⟨bit (k + 3) c (b c).length, ?_⟩
             rw [Nat.testBit_and, (hbit _).2 rfl, testBit_cell.2 (by
@@ -695,7 +697,7 @@ theorem tall_holds {t : Table} (hk : 2 ≤ k) (hh : k ≤ h) (hpar : (h - k) % 2
           exact .inr (hrec _ _ _ _ _ (by omega) hf (hs.opp_above hc.1 hl hroom) h4
             (not_four_other hq'))
       · -- the last cell of the column
-        have hlow : field x 128 &&& column (k + 3) k c = 0 := by
+        have hlow : field (w * (k + 3 + 1)) x 2 &&& column (k + 3) k c = 0 := by
           apply Classical.byContradiction
           intro h0
           have := (hs.low_bit h0).2.1

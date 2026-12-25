@@ -99,7 +99,7 @@ def settled (s : Size) (win : Bool) (mine opp next : UInt64) : Settled :=
   if !win && !four s (s.board ^^^ mine) then .dead
   else
     let go := s.low &&& ((winning s mine >>> 1) ^^^ (0 - 1))
-    if works s win go mine opp next 0 0 then .plan 15 15
+    if works s win go mine opp next 0 0 then .plan 31 31
     else settledBy s win go mine opp next 0 1
 
 /-! ## The table of positions

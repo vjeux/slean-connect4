@@ -164,16 +164,16 @@ where
         if let some r := q.onTop then
           let (l', kind) := meet l r
           l := l'
-          x := 4096 * kind
-        if safe s q.mine q.opp q.next then x := x + 16 * 3
+          x := 256 * kind
+        if safe s q.mine q.opp q.next then x := x + 32 * 3
         else
           let (d, st') ← pick st l q
           st := st'
           let some r := dropIn s q.mine q.opp q.next d | throw s!"column {d} is full"
           let (l', kind) := meet l r
           l := l'
-          x := x + d + 16 * kind
-        code := code + x <<< (16 * q.column)
+          x := x + d + 32 * kind
+        code := code + x <<< (18 * q.column)
       go (i + 1) l (codes.push code) st
     else return (l.entries, codes, st)
   /-- Is the position safe (`2`), or in the list already, or its mirror image (`1`)? If not, add it. -/

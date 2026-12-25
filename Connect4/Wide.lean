@@ -575,7 +575,8 @@ theorem played_sound {w h : Nat} {p : Player} {f : Nat → Nat → Nat → Bool}
 
 /-- Does `t` have the position after the discs `l`, and does the opponent have no line there? -/
 noncomputable def Table.position (w h : Nat) (l : List (Bool × Nat)) (t : Table) : Bool :=
-  played h (fun mine opp next => both (Bool.not (four h opp)) (t.find (Nat.add mine next) mine opp next))
+  played h (fun mine opp next => both (Bool.not (four h opp)) 
+    (t.find (Nat.mul w (Nat.add h 1)) (Nat.add mine next) mine opp next))
     l 0 0 (rows h 1 w)
 
 theorem position_holds {w h : Nat} {win : Bool} {p : Player} {l : List (Bool × Nat)} {t : Table}

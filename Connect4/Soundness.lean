@@ -514,9 +514,9 @@ theorem Shows.flip {w h : Nat} {p : Player} {b : Board} {mine opp next : Nat}
 /-! ## Tables -/
 
 /-- What was checked for all entries was checked for the one that was found. -/
-theorem Table.find_all {f : Nat → Bool} {key mine opp next : Nat} :
-    ∀ {t : Table}, t.find key mine opp next = true → t.all f = true →
-      ∃ x, f x = true ∧ field x 0 = mine ∧ field x 64 = opp ∧ field x 128 = next := by
+theorem Table.find_all {f : Nat → Bool} {n key mine opp next : Nat} :
+    ∀ {t : Table}, t.find n key mine opp next = true → t.all f = true →
+      ∃ x, f x = true ∧ field n x 0 = mine ∧ field n x 1 = opp ∧ field n x 2 = next := by
   intro t
   induction t with
   | entry x =>
@@ -526,7 +526,7 @@ theorem Table.find_all {f : Nat → Bool} {key mine opp next : Nat} :
   | split l k r ihl ihr =>
     intro hf ha
     have ha : l.all f = true ∧ r.all f = true := both_iff.1 ha
-    have hf : (Bool.rec (r.find key mine opp next) (l.find key mine opp next) (Nat.ble key k) : Bool)
+    have hf : (Bool.rec (r.find n key mine opp next) (l.find n key mine opp next) (Nat.ble key k) : Bool)
       = true := hf
     cases hk : Nat.ble key k
     · rw [hk] at hf; exact ihr hf ha.2
@@ -548,28 +548,28 @@ theorem columns_iff {f : Nat → Bool} {w : Nat} : columns f w = true ↔ ∀ c,
 /-- A good reply is a move after which `p` has won, or still reaches the goal. -/
 theorem reply_holds {w h : Nat} {win : Bool} {p : Player} {t : Table} {b : Board}
     {mine opp next q : Nat} (hs : Shows w h p b mine opp next) (h4 : ¬b.Four w h p.other)
-    (ht : ∀ (b' : Board) (k m o n : Nat), empties h b' w < empties h b w → t.find k m o n = true →
+    (ht : ∀ (b' : Board) (k m o n : Nat), empties h b' w < empties h b w → t.find (w * (h + 1)) k m o n = true →
       Shows w h p b' m o n → ¬b'.Four w h p.other → Holds w h win p b')
     (hr : replyOK w h win t mine opp next q = true) :
     ∃ d, b.Legal w h d ∧ ((b.drop p d).Four w h p ∨ Holds w h win p (b.drop p d)) := by
-  let m := landing h next (q % 16)
+  let m := landing h next (q % 32)
   -- all kinds of replies need a column that isn't full
-  have go : m ≠ 0 → (¬(b.drop p (q % 16)).Four w h p → b.Legal w h (q % 16) →
-      Shows w h p (b.drop p (q % 16)) (mine ||| m) opp (after next m) →
-      ¬(b.drop p (q % 16)).Four w h p.other →
-      empties h (b.drop p (q % 16)) w < empties h b w → Holds w h win p (b.drop p (q % 16))) →
+  have go : m ≠ 0 → (¬(b.drop p (q % 32)).Four w h p → b.Legal w h (q % 32) →
+      Shows w h p (b.drop p (q % 32)) (mine ||| m) opp (after next m) →
+      ¬(b.drop p (q % 32)).Four w h p.other →
+      empties h (b.drop p (q % 32)) w < empties h b w → Holds w h win p (b.drop p (q % 32))) →
       ∃ d, b.Legal w h d ∧ ((b.drop p d).Four w h p ∨ Holds w h win p (b.drop p d)) := by
     intro hm H
     have hl := (landing_ne_zero hs).1 hm
     refine ⟨_, hl, ?_⟩
-    by_cases k4 : (b.drop p (q % 16)).Four w h p
+    by_cases k4 : (b.drop p (q % 32)).Four w h p
     · exact .inl k4
     · have hs' := hs.mine_moves hl
       refine .inr (H k4 hl hs' (fun k => h4 (hs.four_opp.1 (hs'.four_opp.2 k))) ?_)
       have := empties_drop (p := p) hl
       omega
   unfold replyOK at hr
-  generalize Nat.mod (Nat.div q 16) 16 = kind at hr
+  generalize Nat.mod (Nat.div q 32) 8 = kind at hr
   match kind with
   | 0 =>
     obtain ⟨hm, hf⟩ := both_iff.1 hr
@@ -598,14 +598,15 @@ theorem reply_holds {w h : Nat} {win : Bool} {p : Player} {t : Table} {b : Board
 the table. -/
 theorem table_holds {w h : Nat} {win : Bool} {p : Player} {t : Table}
     (ht : t.all (t.good w h win) = true) : ∀ (n : Nat) (b : Board) (k mine opp next : Nat), empties h b w = n →
-      t.find k mine opp next = true → Shows w h p b mine opp next → ¬b.Four w h p.other →
+      t.find (w * (h + 1)) k mine opp next = true → Shows w h p b mine opp next → ¬b.Four w h p.other →
       Holds w h win p b := by
   intro n
   induction n using Nat.strongRecOn with
   | ind n ih =>
     intro b k mine opp next hn hf hs h4
     obtain ⟨x, he, rfl, rfl, rfl⟩ := Table.find_all hf ht
-    simp only [Table.good, entryOK, both_iff, beq_iff, columns_iff] at he
+    simp only [Table.good, entryOK, both_iff, beq_iff, columns_iff,
+      show Nat.mul w (Nat.add h 1) = w * (h + 1) from rfl] at he
     obtain ⟨hquiet, hroom, hcols⟩ := he
     apply Holds.step
     · intro hwin
@@ -621,7 +622,7 @@ theorem table_holds {w h : Nat} {win : Bool} {p : Player} {t : Table}
       have hs' := hs.opp_moves hc
       have hquiet : ¬(b.drop p.other c).Four w h p.other := by
         intro k4
-        have h0 : four h (field x 64) = false := by
+        have h0 : four h (field (w * (h + 1)) x 1) = false := by
           rw [← Bool.not_eq_true, hs.four_opp]; exact h4
         have := winning_of_four (i := bit h c (b c).length) (by have := hc.2; omega) h0
           (hs'.four_opp.2 k4) (fun j hj => by

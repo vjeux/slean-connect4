@@ -80,21 +80,21 @@ noncomputable def plan (w h : Nat) (win : Bool) (mine opp next a b : Nat) : Bool
 
 /-! ## Tables -/
 
-/-- A search tree of positions. An entry is one number that holds four: `mine`, `opp` and `next` with 64
-bits each, and above them the replies, with 16 bits for each column the opponent may play: 4 for the
-column of the reply, 4 for its kind, and 4 for each of two excepted columns. -/
+/-- A search tree of positions. An entry is one number that holds four: `mine`, `opp` and `next` with `n` bits
+each, where `n` is `w * (h + 1)`, and above them the replies, with 18 bits for each column the opponent may
+play: 5 for the column of the reply, 3 for its kind, and 5 for each of two excepted columns. -/
 inductive Table where
   | entry (x : Nat)
   | split (left : Table) (key : Nat) (right : Table)
 
 /-- One of the numbers in an entry. -/
-noncomputable def field (x k : Nat) : Nat := Nat.mod (x >>. k) 18446744073709551616
+noncomputable def field (n x k : Nat) : Nat := Nat.mod (x >>. Nat.mul n k) (Nat.pow 2 n)
 
 /-- Is this position in the table? `key` is `mine + next`. -/
-noncomputable def Table.find (t : Table) (key mine opp next : Nat) : Bool :=
+noncomputable def Table.find (n : Nat) (t : Table) (key mine opp next : Nat) : Bool :=
   Table.rec (motive := fun _ => Bool)
-    (fun x => both (Nat.beq (field x 0) mine) <|
-      both (Nat.beq (field x 64) opp) (Nat.beq (field x 128) next))
+    (fun x => both (Nat.beq (field n x 0) mine) <|
+      both (Nat.beq (field n x 1) opp) (Nat.beq (field n x 2) next))
     (fun _ k _ left right => Bool.rec right left (Nat.ble key k)) t
 
 /-- Does `f` hold for each entry of the table? -/
@@ -115,25 +115,26 @@ Kinds of replies: `0` leads into the table, `1` leads to the mirror image of a p
 `2` leads to a position with a plan, and after `3` the opponent can't complete a line any more, even
 with all the cells that are left. -/
 noncomputable def replyOK (w h : Nat) (win : Bool) (t : Table) (mine opp next q : Nat) : Bool :=
-  let m := landing h next (Nat.mod q 16)
+  let n := Nat.mul w (Nat.add h 1)
+  let m := landing h next (Nat.mod q 32)
   let mine' := mine |. m
   let next' := after next m
   Nat.rec (motive := fun _ => Bool)
-    (both (some? m) (t.find (Nat.add mine' next') mine' opp next'))
+    (both (some? m) (t.find n (Nat.add mine' next') mine' opp next'))
     (fun k _ => Nat.rec (motive := fun _ => Bool)
       (let mm := mirror h w mine'
        let mn := mirror h w next'
-       both (some? m) (t.find (Nat.add mm mn) mm (mirror h w opp) mn))
+       both (some? m) (t.find n (Nat.add mm mn) mm (mirror h w opp) mn))
       (fun k _ => Nat.rec (motive := fun _ => Bool)
-        (let ca := Nat.mod (Nat.div q 256) 16
-         let cb := Nat.div q 4096
+        (let ca := Nat.mod (Nat.div q 256) 32
+         let cb := Nat.div q 8192
          let a := landing h next' ca
          let b := landing h next' cb
          both (some? m) <|
          both (pick (Nat.beq a 0) (Nat.beq b 0) (both (some? b) (Bool.not (Nat.beq ca cb)))) <|
          plan w h win mine' opp next' a b)
         (fun _ _ => both (some? m) (both (Bool.not win) (Bool.not (four h (rows h h w ^. mine'))))) k) k)
-    (Nat.mod (Nat.div q 16) 16)
+    (Nat.mod (Nat.div q 32) 8)
 
 /-- Does `f` hold for each column? -/
 noncomputable def columns (f : Nat → Bool) (w : Nat) : Bool :=
@@ -152,22 +153,23 @@ noncomputable def entryOK (w h : Nat) (win : Bool) (t : Table) (mine opp next re
     let next' := after next m
     pick (some? (wins &. next')) true <|
     replyOK w h win t mine (opp |. m) next'
-      (Nat.mod (replies >>. (Nat.mul 16 c)) 65536)) w
+      (Nat.mod (replies >>. (Nat.mul 18 c)) 262144)) w
 
 /-- Check one entry of the table `t`. The table is good if all its entries are. -/
 noncomputable def Table.good (w h : Nat) (win : Bool) (t : Table) (x : Nat) : Bool :=
-  entryOK w h win t (field x 0) (field x 64) (field x 128) (x >>. 192)
+  let n := Nat.mul w (Nat.add h 1)
+  entryOK w h win t (field n x 0) (field n x 1) (field n x 2) (x >>. Nat.mul n 3)
 
 /-- Does `t` have the position after the first player's disc in column `c`? -/
 noncomputable def Table.first (w h c : Nat) (t : Table) : Bool :=
   let m := landing h (rows h 1 w) c
   let next := after (rows h 1 w) m
-  both (some? m) (t.find (Nat.add m next) m 0 next)
+  both (some? m) (t.find (Nat.mul w (Nat.add h 1)) (Nat.add m next) m 0 next)
 
 /-- Does `t` have the empty board, for the second player? -/
 noncomputable def Table.second (w h : Nat) (t : Table) : Bool :=
   let next := rows h 1 w
-  t.find next 0 0 next
+  t.find (Nat.mul w (Nat.add h 1)) next 0 0 next
 
 /-- The kernel checks a large table part by part, which saves memory. -/
 theorem Table.all_split {f : Nat → Bool} {l r : Table} {k : Nat} (hl : l.all f = true)

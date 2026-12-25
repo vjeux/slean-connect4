@@ -53,8 +53,8 @@ def solveWindow (m : Nat) (x : Option Nat) (c : Nat) (file : String) (size : Nat
 def main (args : List String) : IO UInt32 := do
   if let "window" :: m :: x :: c :: file :: rest := args then
     let (some m, some c) := (m.toNat?, c.toNat?) | IO.eprintln usage; return 1
-    if m < 4 || m > 17 || c ≥ m || x.toNat?.any (· ≥ m) then
-      IO.eprintln "WIDTH can be 4 to 17, and the columns have to be in the window"
+    if m < 4 || m > 18 || c ≥ m || x.toNat?.any (· ≥ m) then
+      IO.eprintln "WIDTH can be 4 to 18, and the columns have to be in the window"
       return 1
     return ← solveWindow m x.toNat? c file ((rest.head?.bind String.toNat?).getD 20000000)
   let width :: height :: who :: goal :: file :: rest := args | IO.eprintln usage; return 1

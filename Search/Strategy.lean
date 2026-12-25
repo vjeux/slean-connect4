@@ -5,7 +5,7 @@ import Search.Basic
 /-!
 # Strategies as text
 
-A strategy is written down as a string of digits, each of them a column. If `p` has the first move of the
+A strategy is written down as a string of digits, each of them a column (`a` is 10, `b` is 11 and so on). If `p` has the first move of the
 game, that's the first digit. Then come the positions with the opponent to move, in the order in which
 they're met, and each has one digit for each move of the opponent that has to be answered, from left to
 right: the column of the answer. A move after which `p` wins at once needs no digit, and a position that a
@@ -73,17 +73,17 @@ where
       let mine' := mine ||| r
       let next' := next' + r
       let (l, q) := match settled s win mine' opp' next' with
-        | .dead => (l, d + 16 * 3)
-        | .plan a b => (l, d + 16 * 2 + 256 * a + 4096 * b)
+        | .dead => (l, d + 32 * 3)
+        | .plan a b => (l, d + 32 * 2 + 256 * a + 8192 * b)
         | .no =>
           if l.has mine' next' then (l, d)
-          else if l.has (mirror s mine') (mirror s next') then (l, d + 16)
+          else if l.has (mirror s mine') (mirror s next') then (l, d + 32)
           else (l.add mine' opp' next', d)
-      answers mine opp next wins (c + 1) l (code + q <<< (16 * c)) st
+      answers mine opp next wins (c + 1) l (code + q <<< (18 * c)) st
 
 /-! ## Writing a strategy -/
 
-def digits : String := "0123456789abcdef"
+def digits : String := "0123456789abcdefghijklmnopqrstu"
 
 /-- What a solved game leaves behind: the table, and what a position costs. -/
 structure Solved where
@@ -167,7 +167,7 @@ def write (s : Size) (win : Bool) (first : Option Nat) (tt : FloatArray) :
 
 def digit (c : UInt8) : Option Nat :=
   if 48 ≤ c && c < 58 then some (c - 48).toNat
-  else if 97 ≤ c && c < 103 then some (c - 87).toNat
+  else if 97 ≤ c && c < 118 then some (c - 87).toNat
   else none
 
 /-- The next digit from position `i` on, and the position after it. -/

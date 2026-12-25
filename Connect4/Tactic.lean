@@ -97,13 +97,14 @@ def Goal.getStrategy (g : Goal) (file : Option String) : MetaM String := do
       | .error e => throwError e
   throwError "there is no such strategy"
 
-/-- Turn a strategy into a table and check it. `start` says what the table has to begin with, `good` what has
-to hold for each entry. The result is the table and the proofs of the two. -/
-def proveTable (base : Name) (entries : Array Entry) (replies : Array Nat) (start good : Expr → Expr) :
+/-- Turn a strategy into a table and check it. `n` is the number of bits of a position, `start` says what the
+table has to begin with, and `good` what has to hold for each entry. The result is the table and the proofs of
+the two. -/
+def proveTable (base : Name) (n : Nat) (entries : Array Entry) (replies : Array Nat) (start good : Expr → Expr) :
     MetaM (Expr × Expr × Expr) := do
   let es := entries.zipWith (bs := replies) fun e r =>
     (e.mine.toNat + e.next.toNat,
-      e.mine.toNat + e.opp.toNat <<< 64 + e.next.toNat <<< 128 + r <<< 192)
+      e.mine.toNat + e.opp.toNat <<< n + e.next.toNat <<< (2 * n) + r <<< (3 * n))
   let es := es.qsort (·.1 < ·.1)
   let name ← mkAuxDeclName base
   addDecl <| .defnDecl {
@@ -134,13 +135,14 @@ def Goal.prove (g : Goal) (file : Option String) : MetaM (Expr × Expr × Expr �
   let good := fun table =>
     if g.up then mkAppN (.const ``Table.goodTall []) #[w, h, H, table]
     else mkAppN (.const ``Table.good []) #[w, h, toExpr g.win, table]
-  return (column, ← proveTable (if g.first then `first else `second) es replies start good)
+  return (column, ← proveTable (if g.first then `first else `second) (g.w * ((if g.up then g.h + 3 else g.h) + 1))
+    es replies start good)
 
 /-- Prove `Fight m x c` with a strategy from a file, or by looking for one. The result is the width of the
 small board, the table and the proofs. -/
 def proveFight (m : Nat) (x : Option Nat) (c : Nat) (discs : Expr) (file : Option String) :
     MetaM (Expr × Expr × Expr × Expr) := do
-  if m < 4 || m > 17 then throwError "the window has to have 4 to 17 columns"
+  if m < 4 || m > 18 then throwError "the window has to have 4 to 18 columns"
   let s := windowSize m
   let start := windowStart m x c
   let text ← if let some file := file then
@@ -157,7 +159,7 @@ def proveFight (m : Nat) (x : Option Nat) (c : Nat) (discs : Expr) (file : Optio
     | .error e => throwError "this is no strategy: {e}"
   let w := mkRawNatLit (m + 3)
   let h := mkRawNatLit 2
-  return (w, ← proveTable `fight es replies
+  return (w, ← proveTable `fight ((m + 3) * 3) es replies
     (fun table => mkAppN (.const ``Table.position []) #[w, h, discs, table])
     (fun table => mkAppN (.const ``Table.good []) #[w, h, toExpr true, table]))
 
