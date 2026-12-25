@@ -46,9 +46,10 @@ def Met.add (l : Met) (mine opp next : UInt64) : Met :=
 says in which column. The result is the list of positions and, for each, the replies in the form in which
 the checker wants them. -/
 partial def walk {σ : Type} (s : Size) (win : Bool)
-    (pick : σ → Met → (mine opp next : UInt64) → Except String (Nat × σ)) (first : Option Nat)
+    (pick : σ → Met → (mine opp next : UInt64) → Except String (Nat × σ))
+    (start : UInt64 × UInt64 × UInt64)
     (init : σ) : Except String (Array Entry × Array Nat × σ) := do
-  let (mine, opp, next) := start s first
+  let (mine, opp, next) := start
   go 0 (({} : Met).add mine opp next) #[] init
 where
   go (i : Nat) (l : Met) (replies : Array Nat) (st : σ) : Except String (Array Entry × Array Nat × σ) := do
@@ -145,16 +146,22 @@ def pickCheapest (s : Size) (win : Bool) (st : Solved) (l : Met) (mine opp next 
   let c := columnOf s r
   return (c, { st with text := st.text.push (digits.toList[c]!) })
 
+/-- Write down a strategy from a given position on. -/
+def writeFrom (s : Size) (win : Bool) (start : UInt64 × UInt64 × UInt64) (tt : FloatArray) :
+    Except String (String × Nat) := do
+  let (mine, opp, next) := start
+  let (_, st) := cost s win mine opp next { tt }
+  let (entries, _, st) ← walk s win (pickCheapest s win) start st
+  return (st.text, entries.size)
+
 /-- Write down a strategy for a solved game. -/
 def write (s : Size) (win : Bool) (first : Option Nat) (tt : FloatArray) :
     Except String (String × Nat) := do
-  let (mine, opp, next) := start s first
-  let (_, st) := cost s win mine opp next { tt }
-  let (entries, _, st) ← walk s win (pickCheapest s win) first st
+  let (text, n) ← writeFrom s win (start s first) tt
   let opening := match first with
     | some c => digits.toList[c]!.toString
     | none => ""
-  return (opening ++ st.text, entries.size)
+  return (opening ++ text, n)
 
 /-! ## Reading a strategy -/
 
@@ -172,13 +179,19 @@ def readDigit (bytes : ByteArray) (i : Nat) : Except String (Nat × Nat) := do
     return (d, i + 1)
   else throw "it ends too early"
 
+/-- The positions of a strategy from a given position on, and the replies, from the text. -/
+def readFrom (s : Size) (win : Bool) (start : UInt64 × UInt64 × UInt64) (bytes : ByteArray) (i : Nat) :
+    Except String (Array Entry × Array Nat) := do
+  let (entries, replies, _) ← walk s win (fun i _ _ _ _ => readDigit bytes i) start i
+  return (entries, replies)
+
 /-- The positions of a strategy, the replies, and the column of the first disc, from the text. -/
 def read (w h : Nat) (win first : Bool) (text : String) :
     Except String (Array Entry × Array Nat × Nat) := do
   let bytes := text.toUTF8
   let (c, i) ← if first then readDigit bytes 0 else pure (0, 0)
-  let (entries, replies, _) ←
-    walk (.of w h) win (fun i _ _ _ _ => readDigit bytes i) (if first then some c else none) i
+  let s := Size.of w h
+  let (entries, replies) ← readFrom s win (start s (if first then some c else none)) bytes i
   return (entries, replies, c)
 
 end Connect4.Search

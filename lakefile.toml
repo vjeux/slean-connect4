@@ -1,5 +1,5 @@
 name = "connect4"
-version = "1.1.0"
+version = "1.2.0"
 defaultTargets = ["Connect4", "Boards"]
 
 # The rules, the checker with its proof, and the results.
@@ -16,7 +16,7 @@ precompileModules = true
 name = "solve"
 root = "Solve"
 
-# The results: one theorem for each board, and one for all boards with up to five columns.
+# The results: one theorem for each board, and those for all boards with up to five columns or two rows.
 [[lean_lib]]
 name = "Boards"
 

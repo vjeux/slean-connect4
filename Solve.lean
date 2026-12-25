@@ -1,4 +1,5 @@
 import Search.Tall
+import Search.Window
 open Connect4.Search
 
 /-- Break a long line. -/
@@ -15,9 +16,12 @@ def wrap (text : String) (width : Nat := 100) : String := Id.run do
 
 def usage : String := "usage: solve WIDTH HEIGHT (first|second) (win|draw) FILE [POSITIONS]
        solve WIDTH HEIGHTup (first|second) draw FILE [POSITIONS]
+       solve window WIDTH (outside|COLUMN) COLUMN FILE [POSITIONS]
 
 Looks for a strategy for one of the two players that always wins (win) or never loses (draw), and
 writes it to FILE. With `9up` for the height, it's a strategy for all heights 9, 11, 13 and so on.
+`window` is for the fights in Connect4/Wide.lean: the first player has started outside of the window or in
+the first COLUMN, and the second player answers in the second one.
 POSITIONS is the size of the search's table, 16 bytes each (default 20000000)."
 
 /-- How to search, write a strategy and read it. -/
@@ -27,14 +31,39 @@ structure Problem where
   write : Option Nat → FloatArray → Except String (String × Nat)
   read : Bool → String → Except String (Array Entry × Array Nat × Nat)
 
+/-- Look for the strategy in a window. -/
+def solveWindow (m : Nat) (x : Option Nat) (c : Nat) (file : String) (size : Nat) : IO UInt32 := do
+  let s := windowSize m
+  let start := windowStart m x c
+  let t₀ ← IO.monoMsNow
+  let time : IO String := return s!"{((← IO.monoMsNow) - t₀) / 1000} s"
+  let (tt, ok) := Connect4.Search.solve s true start.1 start.2.1 start.2.2 (emptyTable size)
+  IO.println s!"window of {m} columns, first disc {x.elim "outside" toString}, answer in column {c}: {
+    if ok then "yes" else "no"} ({← time})"
+  if !ok then return 2
+  match writeFrom s true start tt with
+  | .error e => IO.eprintln e; return 1
+  | .ok (text, n) =>
+    IO.FS.writeFile file (wrap text)
+    IO.println s!"{n} positions, {text.length} answers, written to {file} ({← time})"
+    match readFrom s true start (wrap text).toUTF8 0 with
+    | .error e => IO.eprintln e; return 1
+    | .ok (es, _) => IO.println s!"read back: {es.size} positions ({← time})"; return 0
+
 def main (args : List String) : IO UInt32 := do
+  if let "window" :: m :: x :: c :: file :: rest := args then
+    let (some m, some c) := (m.toNat?, c.toNat?) | IO.eprintln usage; return 1
+    if m < 4 || m > 17 || c ≥ m || x.toNat?.any (· ≥ m) then
+      IO.eprintln "WIDTH can be 4 to 17, and the columns have to be in the window"
+      return 1
+    return ← solveWindow m x.toNat? c file ((rest.head?.bind String.toNat?).getD 20000000)
   let width :: height :: who :: goal :: file :: rest := args | IO.eprintln usage; return 1
   let some w := width.toNat? | IO.eprintln usage; return 1
   let up := height.endsWith "up"
   let some h := (if up then (height.dropEnd 2).toString else height).toNat? | IO.eprintln usage; return 1
   let win := goal == "win"
   if up && win then IO.eprintln usage; return 1
-  if h < 2 || w * (h + if up then 4 else 1) > (if up then 65 else 62) then
+  if h < 2 || w * (h + if up then 4 else 1) > (if up then 65 else 64) then
     IO.eprintln "the board is too large or too small for this program"
     return 1
   let task : Problem := if up then

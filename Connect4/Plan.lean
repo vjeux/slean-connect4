@@ -109,6 +109,12 @@ theorem length_drop_ne (b : Board) (q : Player) {c c' : Nat} (hc : c' ≠ c) :
     ((b.drop q c) c').length = (b c').length := by
   rw [Board.drop_ne _ _ hc]
 
+theorem length_drop (b : Board) (q : Player) (c x : Nat) :
+    ((b.drop q c) x).length = if x = c then (b c).length + 1 else (b x).length := by
+  split
+  · next e => rw [e, length_drop_same]
+  · next e => exact length_drop_ne _ _ e
+
 /-- A disc on a winning cell wins. -/
 theorem four_of_disc {w h : Nat} {b : Board} {p : Player} {mine c r : Nat} (hb : Fits w h b)
     (hm : ∀ c r, r ≤ h → mine.testBit (bit h c r) = true → b.Has p c r) (hr : r ≤ h)

@@ -1,4 +1,5 @@
 import Boards
+import Connect4
 
 /-! `lake env lean Audit.lean` prints what the theorems rest on. All of them should say
 `[propext, Classical.choice, Quot.sound]`, Lean's three standard axioms, and nothing else. -/
@@ -7,6 +8,12 @@ open Connect4
 
 #print axioms exactly_one_outcome
 #print axioms draw_up_to_five_columns
+#print axioms draw_one_row
+#print axioms draw_two_rows
+#print axioms second_wins_two_rows
+#print axioms not_firstWins_two_rows
+#print axioms not_firstWins_low
+#print axioms not_secondWins_low
 #print axioms board_6x1
 #print axioms board_6x2
 #print axioms board_6x3

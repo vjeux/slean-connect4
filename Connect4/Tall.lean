@@ -102,12 +102,6 @@ section moves
 
 variable {w k h : Nat} {p : Player} {b : Board} {mine opp next c m : Nat}
 
-theorem length_drop (b : Board) (q : Player) (c x : Nat) :
-    ((b.drop q c) x).length = if x = c then (b c).length + 1 else (b x).length := by
-  split
-  · next e => rw [e, length_drop_same]
-  · next e => exact length_drop_ne _ _ e
-
 /-- `opp` after a disc of the opponent in the lowest `k` rows. -/
 theorem Tall.opp_bits (ht : Tall w k h p b mine opp next) (hl : (b c).length < k)
     (hm : ∀ i, m.testBit i = true ↔ i = bit (k + 3) c (b c).length) :

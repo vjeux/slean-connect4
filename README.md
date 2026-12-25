@@ -1,8 +1,8 @@
 # Connect Four in Lean
 
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
-play as well as they can: for the board you can buy, for many others, and for every board with up to five
-columns.
+play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
+like every board with up to five columns, or every board with two rows and at least 22 columns.
 
 ```lean
 /-- The board you can buy, seven columns and six rows: the first player wins. -/
@@ -13,8 +13,8 @@ Lean's kernel checks everything. There is no `native_decide`, so no compiler has
 theorems rest on Lean's three standard axioms, `propext`, `Classical.choice` and `Quot.sound`, and on
 nothing else.
 
-It's written and built with [slean](https://github.com/vjeux/slean), a Lean 4 toolchain in Rust, and it
-builds with the official Lean 4.36.0 as well.
+It's written and built with [slean](https://github.com/vjeux/slean), a Lean 4 toolchain in Rust. The official
+Lean 4.36.0 has checked version 1.1.0 of this repository too, but not what has come after it.
 
 ## What is proved
 
@@ -35,21 +35,44 @@ theorem exactly_one_outcome (w h : Nat) :
 theorem draw_up_to_five_columns {w h : Nat} (hw : w ≤ 5) : Draw w h
 ```
 
-**Which of the three it is on wider boards,** as far as it's proved here (`1` the first player wins, `2` the
+**With one row it's a draw,** however wide the board is.
+
+```lean
+theorem draw_one_row (w : Nat) : Draw w 1
+```
+
+**With two rows it's a draw up to 13 columns, and from 22 columns on the second player wins.** The boards in
+between aren't settled here, but the first player can't win on any of them.
+
+```lean
+theorem draw_two_rows {w : Nat} (hw : w ≤ 13) : Draw w 2
+theorem second_wins_two_rows {w : Nat} (hw : 22 ≤ w) : SecondWins w 2
+theorem not_firstWins_two_rows (w : Nat) : ¬FirstWins w 2
+```
+
+**With three rows** only one player can possibly win: the second one if the number of columns is even, and the
+first one if it's odd. Up to ten columns it's a draw.
+
+```lean
+theorem not_firstWins_low {w h : Nat} (h3 : h ≤ 3) (he : w * h % 2 = 0) : ¬FirstWins w h
+theorem not_secondWins_low {w h : Nat} (h3 : h ≤ 3) (ho : w * h % 2 = 1) : ¬SecondWins w h
+```
+
+**Which of the three it is on other boards,** as far as it's proved here (`1` the first player wins, `2` the
 second player wins, `=` a draw):
 
-| rows ↓ columns → | 1 to 5 | 6 | 7 | 8 | 9 | 10 |
-|---|---|---|---|---|---|---|
-| **1** | = | = | = | = | = | = |
-| **2** | = | = | = | = | = | = |
-| **3** | = | = | = | = | = | = |
-| **4** | = | 2 | = | 2 | 2 | 2 * |
-| **5** | = | = | = | 1 | 1 * | |
-| **6** | = | 2 | **1** | 2 * | | |
-| **7** | = | 1 | = * | | | |
-| **8** | = | 2 | | | | |
-| **9** | = | 1 | | | | |
-| **10 and more** | = | | | | | |
+| rows ↓ columns → | 1 to 5 | 6 | 7 | 8 | 9 | 10 | 11 to 13 | 14 to 21 | 22 and more |
+|---|---|---|---|---|---|---|---|---|---|
+| **1** | = | = | = | = | = | = | = | = | = |
+| **2** | = | = | = | = | = | = | = | | 2 |
+| **3** | = | = | = | = | = | = | | | |
+| **4** | = | 2 | = | 2 | 2 | 2 * | | | |
+| **5** | = | = | = | 1 | 1 * | | | | |
+| **6** | = | 2 | **1** | 2 * | | | | | |
+| **7** | = | 1 | = * | | | | | | |
+| **8** | = | 2 | | | | | | | |
+| **9** | = | 1 | | | | | | | |
+| **10 and more** | = | | | | | | | | |
 
 An empty cell isn't proved here. The four boards with a `*` take longer, so `lake build` leaves them out.
 
@@ -57,21 +80,27 @@ An empty cell isn't proved here. The four boards with a `*` take longer, so `lak
 
 [John Tromp](https://tromp.github.io/c4/c4.html) and
 [Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many more
-boards, with up to 12 columns and up to 13 rows. The proofs here agree with their tables, and all together
-it looks like this:
+boards, with 4 to 12 columns and 4 to 13 rows. The proofs here agree with their tables, and all together it
+looks like this:
 
 - **Up to five columns: a draw.** That's proved, see above.
-- **Up to three rows: a draw** on every board that was solved. There's no proof here for all widths.
+- **One row: a draw.** That's proved, too.
+- **Two rows: a draw, until the board gets very wide.** From 22 columns on, the second player wins. We found no
+  trace of this in the literature. On an endless board Connect Four is a draw
+  ([Yamaguchi, Yamaguchi, Tanaka and Kaneko](https://doi.org/10.1007/978-3-642-31866-5_18), 2012). A wide board
+  is different because it runs out of cells: in the end the first player has to make a move they'd rather not
+  make, and the second player's strategy here waits for that.
+- **Three rows: a draw** on every board that was solved. Whether that changes on wider boards, too, is open.
 - **Six columns:** the second player wins if the number of rows is even and at least 4, and the first player
-  if it's odd and at least 7. Five rows are a draw. 6×4 is the smallest solved board that anybody can win.
+  if it's odd and at least 7. Five rows are a draw.
   [wugang6812](https://github.com/wugang6812/six-column-connect-four) has proved all this for every height.
 - **Seven columns:** the first player wins with 6, 8 and 10 rows, and it's a draw with 4, 5, 7 and 9 rows.
 - **Eight columns or more, four rows or more: somebody always wins.** It's the second player if the number of
   rows is even, and the first player if it's odd. There's one known exception: with ten columns and six rows
   the first player wins.
 
-So only the boards with up to six columns are settled. The rest is what the solved boards look like, and
-there's no proof that it goes on like that.
+The last two are only what the solved boards look like. As the boards with two rows show, a pattern like that
+can end.
 
 ## What you have to trust
 
@@ -97,7 +126,7 @@ lake env lean Audit.lean
 ```
 
 `lean-toolchain` names the version of slean, and elan fetches it. The build takes three minutes if each board
-gets a processor of its own, and a quarter of an hour on a single one. The standard board alone takes
+gets a processor of its own, and about twenty minutes on a single one. The standard board alone takes
 40 seconds (`lake build Boards.B7x6`). The last command prints the axioms.
 
 The four boards with a `*` have to be asked for. They take 6 to 19 minutes each:
@@ -106,9 +135,6 @@ The four boards with a `*` have to be asked for. They take 6 to 19 minutes each:
 lake build Large
 lake env lean AuditLarge.lean
 ```
-
-To use the official Lean instead, put `leanprover/lean4:v4.36.0` into `lean-toolchain`. `lake build` takes
-about three times as long then.
 
 ## How it works
 
@@ -140,6 +166,14 @@ answer has to go into another column. [Connect4/TallChecker.lean](Connect4/TallC
 table which passes keeps its player from losing on all these boards. The largest one has 160,330 positions,
 and it's for the second player on five columns and 9, 11, 13 and so on rows.
 
+**All widths at once.** On a board with at most three rows all lines are horizontal, and a player can do most
+of the work in a *window* of a few neighbouring columns. Outside of it the columns go in pairs of neighbours,
+and a disc in one of them is answered in the other. So the opponent never gets two discs side by side in a
+pair, and no line of theirs can leave the window by more than one cell.
+[Connect4/Wide.lean](Connect4/Wide.lean) proves that a win in the window is a win on the whole board, however
+wide it is. With two rows the second player wins in a window of 11 columns if the first disc of the game is
+somewhere else. Two more windows, of 12 and of 13 columns, take care of first discs near the middle.
+
 **The search** ([Search/](Search/)) finds the strategies. It's a proof-number search, also in Lean, and
 nothing depends on it being right. For small boards you don't even need a file:
 
@@ -148,11 +182,12 @@ theorem board_6x4 : SecondWins 6 4 := by connect4
 ```
 
 This looks for a strategy while Lean reads the file, and the kernel checks what it found. To write a
-strategy down, for one board or for the heights 9, 11, 13 and so on:
+strategy down, for one board, for the heights 9, 11, 13 and so on, or for a window of 11 columns:
 
 ```
 lake exe solve 7 6 first win strategies/7x6-first-wins.txt
 lake exe solve 5 9up second draw strategies/5x9up-second-draws.txt
+lake exe solve window 11 outside 5 strategies/window-11.txt
 ```
 
 ## What was known
