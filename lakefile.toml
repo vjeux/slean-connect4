@@ -1,5 +1,5 @@
 name = "connect4"
-version = "1.7.0"
+version = "1.8.0"
 defaultTargets = ["Connect4", "Boards"]
 
 # The rules, the checker with its proof, and the results.

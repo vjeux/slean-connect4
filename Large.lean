@@ -8,6 +8,7 @@ import Large.B8x7
 import Large.B8x8
 import Large.B8x9
 import Large.B8x10
+import Large.B8x11
 import Large.B9x5
 import Large.B9x6
 import Large.B9x7
