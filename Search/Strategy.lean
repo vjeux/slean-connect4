@@ -23,6 +23,8 @@ other one. A group ends with marks:
 
 `G.` has no groups: `p` answers on top in all columns.
 
+`G~` says that `p` answers on top and never has to move out of turn in some of the columns (see `steady` in `Connect4/Checker.lean`).
+
 Nothing in this file is trusted either. `Entry` is what the checker gets to see.
 -/
 
@@ -196,11 +198,14 @@ def readDigit (bytes : ByteArray) (i : Nat) : Except String (Nat × Nat) := do
 Most of the work is to see which positions a plan settles, and all processors share it. The positions that are known but not looked at yet
 are dealt out, and what comes back is put together in order. The result is the same as that of `walk`. -/
 
+/-- What stands for `~` in the list of plans. -/
+def outOfTurn : Nat := 2 ^ 64
+
 /-- The answers in a text. -/
 structure Answers where
-  /-- The column of each answer, and 32 more if there's a plan with groups. -/
+  /-- The column of each answer, and 32 more if there's a plan with groups or `~`. -/
   columns : ByteArray
-  /-- The plans with groups, in the form in which the checker wants them. -/
+  /-- The plans with groups, in the form in which the checker wants them, or `outOfTurn`. -/
   plans : Array Nat
   /-- How many of these plans come before the answers 0, 1024, 2048 and so on. -/
   before : Array Nat
@@ -224,6 +229,9 @@ def answersOf (w : Nat) (text : ByteArray) (i : Nat) : Except String Answers := 
           if size == 3 then throw s!"a group with too many columns at {j}"
           group := group + d <<< (5 * size)
           size := size + 1
+        else if c == '~'.toUInt8 && plan == 0 && size == 0 && group == 0 then
+          plans := plans.push outOfTurn
+          open? := false
         else if c == '.'.toUInt8 && plan == 0 && size == 0 && group == 0 then
           -- no groups: all columns are answered on top
           plans := plans.push 0
@@ -261,6 +269,58 @@ def Answers.plansBefore (a : Answers) (i : Nat) : Nat := Id.run do
   for j in [i - i % 1024 : i] do
     if a.columns.get! j ≥ 32 then n := n + 1
   return n
+
+/-- With the steady columns `A`, does `p` reach the goal by answering on top? See `steady` in `Connect4/Checker.lean`. `low` has the cells that the opponent
+gets if every disc is answered on top. -/
+@[specialize] def steadyWith (s : Size U) (win : Bool) (mine opp next low A : U) : Bool :=
+  let room := next &&& s.board
+  let free := s.board ^^^ (mine ||| opp)
+  let low := low &&& A
+  let theirs := opp ||| low ||| (free ^^^ (free &&& A))
+  let loose := (opp ||| room) ^^^ ((opp ||| room) &&& (mine <<< (1 : UInt64)))
+  let bad (d : UInt64) : Bool :=
+    let n := theirs &&& (theirs >>> d)
+    let v := loose ||| (loose >>> d)
+    n &&& (n >>> (d + d)) &&& (v ||| (v >>> (d + d))) != 0
+  !bad (s.h' + 1) && !bad (s.h' + 2) && !bad s.h' && (!win || four s (mine ||| (low <<< (1 : UInt64))))
+
+/-- The steady columns, one bit for each, if there are any that will do. First come all columns that the opponent can't fill, then all but one
+with an odd number of empty cells, and then single columns. -/
+@[specialize] def steadyColumns (s : Size U) (win : Bool) (mine opp next : U) : Option Nat := Id.run do
+  let room := next &&& s.board
+  if room &&& (opp <<< (1 : UInt64)) &&& (opp <<< (2 : UInt64)) &&& (opp <<< (3 : UInt64)) != 0 then return none
+  let low := lowers (s.low ^^^ (s.low &&& (winning s mine >>> (1 : UInt64)))) room room
+  if win && !four s (mine ||| ((low ^^^ (low &&& s.top)) <<< (1 : UInt64))) then return none
+  let column (c : Nat) : U := s.column <<< (c * (s.h + 1)).toUInt64
+  let mut row := s.top
+  let mut stripes : U := 0
+  while row != 0 do
+    stripes := stripes ||| row
+    row := (row >>> (2 : UInt64)) &&& s.board
+  let odd := room &&& stripes
+  -- all columns that the opponent can't fill
+  let mut A : U := 0
+  let mut set := 0
+  let mut total := 0
+  let mut out := 0
+  for c in [0:s.w] do
+    let o := if odd &&& column c != 0 then 1 else 0
+    total := total + o
+    if low &&& s.top &&& column c != 0 then out := out + o
+    else
+      A := A ||| column c
+      set := set + 2 ^ c
+  if out % 2 == 0 then
+    if steadyWith s win mine opp next low A then return some set
+  else
+    for c in [0:s.w] do
+      if odd &&& column c != 0 && low &&& s.top &&& column c == 0 then
+        if steadyWith s win mine opp next low (A ^^^ column c) then return some (set - 2 ^ c)
+  for c in [0:s.w] do
+    let o := if odd &&& column c != 0 then 1 else 0
+    if (total - o) % 2 == 0 && (!win || low &&& s.top &&& column c == 0) then
+      if steadyWith s win mine opp next low (column c) then return some (2 ^ c)
+  return none
 
 /-- A position that an answer leads to and that no plan settles. `key` and `mirrored` are what it and its mirror image are remembered by,
 and `column` is where the opponent moved. -/
@@ -309,6 +369,11 @@ structure Replies where
       let next := next + r
       if x ≥ 32 then
         let q := a.plans[j]!
+        if q == outOfTurn then
+          let some q := steadyColumns s win mine opp next | throw s!"answering on top isn't enough after the answer {i - 1}"
+          replies := replies.push (c, d + 32 * 6 + 256 * q)
+          j := j + 1
+          continue
         let r ← scripts s win mine opp next q
         -- the groups, 20 bits that are 0, and the answers
         replies := replies.push (c, d + 32 * 5 + 256 * (q + r.bits <<< (20 * ((bitsOf q + 19) / 20 + 1))))

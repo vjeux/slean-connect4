@@ -1,4 +1,4 @@
-import Connect4.Groups
+import Connect4.Steady
 
 /-!
 # The checker is right
@@ -774,9 +774,12 @@ theorem reply_holds {w h : Nat} {win : Bool} {p : Player} {t : Table} {b : Board
   | 4 =>
     obtain ⟨hm, hr⟩ := both_iff.1 hr
     exact go (some?_iff.1 hm) fun k4 _ hs' _ _ => switches_holds hs' hr k4
-  | kind + 5 =>
+  | 5 =>
     obtain ⟨hm, hr⟩ := both_iff.1 hr
     exact go (some?_iff.1 hm) fun k4 _ hs' _ _ => groups_holds hs' hr k4
+  | kind + 6 =>
+    obtain ⟨hm, hr⟩ := both_iff.1 hr
+    exact go (some?_iff.1 hm) fun k4 _ hs' k _ => steady_holds hs' hr k4 k
 
 /-- **The checker is right:** if it accepts a table, then `p` reaches the goal from every position in
 the table. -/

@@ -143,15 +143,64 @@ noncomputable def safe (w h : Nat) (mine next q : Nat) : Bool :=
   both (blocked h next (Nat.add h 2) (fun s => Nat.beq s 0) (Nat.succ w) q (linesIn (Nat.add h 2) theirs))
     (blocked h next h (fun s => Nat.beq s 0) (Nat.succ w) q (linesIn h theirs))
 
+/-! ### Steady columns
+
+`p` answers on top. When that's impossible because the column is full, `p` has to move out of turn, and from then on the
+opponent gets the other cells of the column where that happened. But in some columns, the steady ones, `p` never has to do
+that. The opponent can't fill them, because the number of empty cells is even or because `p` completes a line there first, and
+the number of empty cells in all other columns is even. A single column can also be steady if the opponent can fill it.
+[Connect4/Steady.lean](Steady.lean) has the details. -/
+
+/-- Are there four bits of `n`, each `d` after the one before, with a bit of `v` among them? -/
+noncomputable def through (d n v : Nat) : Bool :=
+  let n₂ := n &. (n >>. d)
+  let v₂ := v |. (v >>. d)
+  some? (n₂ &. (n₂ >>. Nat.add d d) &. (v₂ |. (v₂ >>. Nat.add d d)))
+
+/-- Every second one of `n` cells, down from the highest. -/
+noncomputable def odds (n : Nat) : Nat :=
+  Nat.rec (motive := fun _ => Nat) 0 (fun n x => (Nat.sub (Nat.pow 2 (Nat.succ n)) 1) ^. x) n
+
+/-- The cells with an even number of cells above them in their column. -/
+noncomputable def stripes (h w : Nat) : Nat :=
+  Nat.rec (motive := fun _ => Nat) 0 (fun c x => x |. (odds h <<. Nat.mul c (Nat.add h 1))) w
+
+/-- Is column `x` one of those in `c`, a number with one bit for each column? -/
+noncomputable def picked (c x : Nat) : Bool := Nat.beq (Nat.mod (c >>. x) 2) 1
+
+/-- The cells of the columns in `c`. -/
+noncomputable def among (h c w : Nat) : Nat :=
+  Nat.rec (motive := fun _ => Nat) 0 (fun x a => Bool.rec a (a |. column h h x) (picked c x)) w
+
+/-- Is the number of empty cells in all columns but those in `c` even? `odd` has a bit in each column with an odd number of them. -/
+noncomputable def evenly (h odd c w : Nat) : Bool :=
+  Nat.rec (motive := fun _ => Bool) true
+    (fun x r => Bool.rec (Bool.xor r (some? (odd &. column h h x))) r (picked c x)) w
+
+/-- Does `p` reach the goal by answering on top, with the steady columns in `c`? The opponent gets every second empty cell of a steady column, up
+to where `p` completes a line, and perhaps every cell of the others. If they have a line there, all its discs have to be on
+discs of `p`. If `p` has to win, the cells that `p` gets in the steady columns have to give a line. -/
+noncomputable def steady (w h : Nat) (win : Bool) (mine opp next c : Nat) : Bool :=
+  let room := next &. rows h h w
+  let free := rows h h w ^. (mine |. opp)
+  let cells := among h c w
+  let go := rows h (Nat.sub h 2) w
+  let low := lowers (go ^. (go &. (winning h mine >>. 1))) (Nat.div (Nat.sub h 1) 2) room &. cells
+  let top := rows h (Nat.sub h 1) w
+  let theirs := opp |. (low |. (free ^. (free &. cells)))
+  let loose := (opp |. room) ^. ((opp |. room) &. (mine <<. 1))
+  both (evenly h (room &. stripes h w) c w) <|
+  both (Bool.or (both (Bool.not win) (Nat.beq c (Nat.pow 2 (Nat.log2 c)))) (Nat.beq (low |. top) top)) <|
+  both (pick win (four h (mine |. (low <<. 1))) true) <|
+  both (Nat.beq (((room &. (opp <<. 1)) &. (opp <<. 2)) &. (opp <<. 3)) 0) <|
+  both (Bool.not (through (Nat.add h 1) theirs loose)) <|
+  both (Bool.not (through (Nat.add h 2) theirs loose)) (Bool.not (through h theirs loose))
+
 /-! ### Two columns that switch
 
 In two columns with an odd number of empty cells, `i` and `j`, every disc is answered on top until the opponent fills
 one of them. That disc is answered in the other column, and from then on the opponent gets the other cells there.
 [Connect4/Switch.lean](Switch.lean) has the details. The columns are the first pair in `q`. -/
-
-/-- Every second one of `n` cells, down from the highest. -/
-noncomputable def odds (n : Nat) : Nat :=
-  Nat.rec (motive := fun _ => Nat) 0 (fun n x => (Nat.sub (Nat.pow 2 (Nat.succ n)) 1) ^. x) n
 
 /-- The empty cells of a column that the opponent gets if there's no switch in it. -/
 noncomputable def firsts (h next c : Nat) : Nat :=
@@ -380,7 +429,8 @@ noncomputable def mirror (h w x : Nat) : Nat := mirrorOnto h w x 0
 /-- Is the reply `q` good? The opponent has just moved, so it's `p`'s turn.
 Kinds of replies: `0` leads into the table, `1` leads to the mirror image of a position in the table,
 `2` leads to a position with a plan, `3` to one where the opponent can't win any more, because `p` can block
-every line that's left, `4` to one with a plan where two columns switch, and `5` to one with a plan with groups. -/
+every line that's left, `4` to one with a plan where two columns switch, `5` to one with a plan with groups, and `6` to one where
+`p` answers on top and never has to move out of turn in some columns. -/
 noncomputable def replyOK (w h : Nat) (win : Bool) (t : Table) (mine opp next q : Nat) : Bool :=
   let n := Nat.mul w (Nat.add h 1)
   let m := landing h next (Nat.mod q 32)
@@ -398,7 +448,9 @@ noncomputable def replyOK (w h : Nat) (win : Bool) (t : Table) (mine opp next q 
           (both (some? m) (both (Bool.not win) (safe w h mine' next' (Nat.div q 256))))
           (fun k _ => Nat.rec (motive := fun _ => Bool)
             (both (some? m) (switches w h win mine' opp next' (Nat.div q 256)))
-            (fun _ _ => both (some? m) (groups w h win mine' opp next' (Nat.div q 256))) k) k) k) k)
+            (fun k _ => Nat.rec (motive := fun _ => Bool)
+              (both (some? m) (groups w h win mine' opp next' (Nat.div q 256)))
+              (fun _ _ => both (some? m) (steady w h win mine' opp next' (Nat.div q 256))) k) k) k) k) k)
     (Nat.mod (Nat.div q 32) 8)
 
 /-- Does `f` hold for each column? -/

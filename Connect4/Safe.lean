@@ -1,4 +1,5 @@
 import Connect4.Soundness
+import Connect4.Lines
 
 /-!
 # Answer on top
@@ -11,59 +12,6 @@ have a disc in each of them, you can't lose any more (`safe_holds`), whatever th
 -/
 
 namespace Connect4
-
-/-! ## Lines -/
-
-/-- The directions of a line that isn't vertical. -/
-inductive Slope where
-  | flat
-  | up
-  | down
-
-/-- The row of the line's cell in the `i`-th of its columns, if its lowest row is `r`. -/
-def Slope.row (s : Slope) (r i : Nat) : Nat :=
-  match s with
-  | flat => r
-  | up => r + i
-  | down => r + 3 - i
-
-/-- `p` has a line that starts in column `c`. -/
-def Board.Line (b : Board) (p : Player) (s : Slope) (c r : Nat) : Prop :=
-  ∀ i, i < 4 → b.Has p (c + i) (s.row r i)
-
-theorem four_iff_line {w h : Nat} {b : Board} {p : Player} (hb : Fits w h b) : b.Four w h p ↔
-    (∃ c r, ∀ i, i < 4 → b.Has p c (r + i)) ∨ ∃ s c r, b.Line p s c r := by
-  constructor
-  · rintro ⟨c, _, r, _, h4 | h4 | h4 | h4⟩
-    · exact .inr ⟨.flat, c, r, h4⟩
-    · exact .inl ⟨c, r, h4⟩
-    · exact .inr ⟨.up, c, r, h4⟩
-    · exact .inr ⟨.down, c, r, h4⟩
-  · rintro (⟨c, r, h4⟩ | ⟨s, c, r, h4⟩)
-    · have := hb.has (h4 0 (by omega))
-      exact ⟨c, this.1, r, this.2, .inr (.inl h4)⟩
-    · have h0 := hb.has (h4 0 (by omega))
-      have h3 := hb.has (h4 3 (by omega))
-      cases s with
-      | flat => exact ⟨c, h0.1, r, h0.2, .inl h4⟩
-      | up => exact ⟨c, h0.1, r, h0.2, .inr (.inr (.inl h4))⟩
-      | down =>
-        refine ⟨c, h0.1, r, ?_, .inr (.inr (.inr h4))⟩
-        have := h3.2
-        simp only [Slope.row] at this
-        omega
-
-/-- If there's a disc of `p` right below each cell of a line, these discs are a line, too. -/
-theorem line_below {b : Board} {p : Player} {s : Slope} {c r : Nat}
-    (H : ∀ i, i < 4 → ∃ t, s.row r i = t + 1 ∧ b.Has p (c + i) t) : ∃ r', b.Line p s c r' := by
-  refine ⟨r - 1, fun i hi => ?_⟩
-  obtain ⟨t, ht, hh⟩ := H i hi
-  obtain ⟨t₀, h₀, _⟩ := H 0 (by omega)
-  obtain ⟨t₃, h₃, _⟩ := H 3 (by omega)
-  have : s.row (r - 1) i = t := by
-    cases s <;> simp only [Slope.row] at * <;> omega
-  rw [this]
-  exact hh
 
 /-! ## Loose cells -/
 

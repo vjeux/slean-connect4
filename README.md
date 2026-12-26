@@ -3,7 +3,7 @@
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
 like every board with up to five columns, every board with two rows, and boards that never end. Every board size in the
-published tables has a proof here, and so do seven larger ones: 7×12, 8×10, 8×11, 9×8, 9×9, 10×7 and 12×5.
+published tables has a proof here, and so do eight larger ones: 7×11, 7×12, 8×10, 8×11, 9×8, 9×9, 10×7 and 12×5.
 
 ![Who wins on each board size, from 4 to 12 columns and 4 to 12 rows](assets/boards.png)
 
@@ -99,7 +99,7 @@ second player wins, `=` a draw):
 | **8** | = | 2 | 1 * | 2 * | 1 * | | | | | |
 | **9** | = | 1 | = * | 1 * | 1 * | | | | | |
 | **10** | = | 2 | 1 * | 2 * | | | | | | |
-| **11** | = | 1 | | 1 * | | | | | | |
+| **11** | = | 1 | = * | 1 * | | | | | | |
 | **12** | = | 2 | 1 * | | | | | | | |
 | **13 and more** | = | | | | | | | | | |
 
@@ -109,8 +109,8 @@ An empty cell isn't proved here. The boards with a `*` take longer, so `lake bui
 
 [John Tromp](https://tromp.github.io/c4/c4.html) and
 [Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many
-boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Seven boards here are
-larger than those in the tables: 7×12, 8×10, 8×11, 9×8, 9×9, 10×7 and 12×5. All together it looks like this:
+boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Eight boards here are
+larger than those in the tables: 7×11, 7×12, 8×10, 8×11, 9×8, 9×9, 10×7 and 12×5. All together it looks like this:
 
 - **Up to five columns: a draw.** That's proved, see above.
 - **One row: a draw.** That's proved, too.
@@ -124,10 +124,10 @@ larger than those in the tables: 7×12, 8×10, 8×11, 9×8, 9×9, 10×7 and 12×
 - **Six columns:** the second player wins if the number of rows is even and at least 4, and the first player
   if it's odd and at least 7. Five rows are a draw.
   [wugang6812](https://github.com/wugang6812/six-column-connect-four) has proved all this for every height.
-- **Seven columns:** the first player wins with 6, 8, 10 and 12 rows, and it's a draw with 4, 5, 7 and 9 rows.
+- **Seven columns:** the first player wins with 6, 8, 10 and 12 rows, and it's a draw with 4, 5, 7, 9 and 11 rows.
   [wugang6812](https://github.com/wugang6812/seven-column-connect-four) has proved that the first player wins with every
   even number of rows from 6 on. With an odd number of rows the second player can't win, see above. Whether it's a draw
-  or the first player wins there is open from 11 rows on.
+  or the first player wins there is open from 13 rows on.
 - **Eight columns or more, four rows or more: somebody always wins.** It's the second player if the number of
   rows is even, and the first player if it's odd. There are two known exceptions: the first player also wins with ten
   columns and six rows, and with nine columns and eight rows.
@@ -191,6 +191,10 @@ positions don't have to be played to the end.
   opponent are played out there, until answering on top does the rest. If the opponent can't get their part of a line in one of the
   groups, they can't get the line ([Connect4/Duel.lean](Connect4/Duel.lean), [Connect4/Groups.lean](Connect4/Groups.lean)). The
   first strategy for the standard board had 27,203 positions, and this rule and a search for smaller strategies have brought it down to 3,054.
+- **Steady columns.** Answering on top goes wrong when your opponent fills a column, because you have to go somewhere else then. That
+  gives away the other cells of the column where you go. But it's no harm if there are columns where you never have to do that, and
+  what you get there is enough. An even number of empty cells in all other columns sees to it: whenever your opponent fills one of them,
+  there's room in another one ([Connect4/Steady.lean](Connect4/Steady.lean)).
 - **Too late.** A line of the opponent does no harm if you have one before they can complete it.
 - **Blocking.** If you only want not to lose, it's enough to have a pair in every line the opponent could still get.
 
@@ -207,7 +211,7 @@ every answer leads to a win, to a plan, or to another position of the table.
 works. Boards are numbers there, with one bit for each cell, because that's what the kernel computes with
 quickly.
 
-**Large boards.** The largest table, for the second player on 7×9, has 4,691,888 positions. Such a table is
+**Large boards.** The largest table, for the first player on 12×5, has 4,332,208 positions. Such a table is
 in a file of its own, and many files check their share of it side by side
 ([Connect4/Parts.lean](Connect4/Parts.lean)). The large strategies come from a faster search outside of this repository. That
 makes no difference for the proofs, because Lean checks every table in the same way.

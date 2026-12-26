@@ -2,6 +2,6 @@ import Large.B7x9.Table
 
 namespace Connect4
 
-connect4_check table_7x9 8 of 48
+connect4_check table_7x9 8 of 16
 
 end Connect4

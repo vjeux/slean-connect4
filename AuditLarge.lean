@@ -8,6 +8,7 @@ open Connect4
 #print axioms board_7x8
 #print axioms board_7x9
 #print axioms board_7x10
+#print axioms board_7x11
 #print axioms board_7x12
 #print axioms board_8x6
 #print axioms board_8x7
