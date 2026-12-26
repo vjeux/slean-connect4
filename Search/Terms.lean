@@ -46,13 +46,13 @@ partial def tableExpr (es : Array (Nat × Nat)) (lo hi : Nat) : Expr :=
     mkApp3 (.const `Connect4.Table.split []) (tableExpr es lo mid) (mkRawNatLit es[mid - 1]!.1)
       (tableExpr es mid hi)
 
-/-- The kernel checks a large table in parts of at most this many entries. It remembers a lot while it
-checks a theorem, and forgets it afterwards. -/
-def partSize : Nat := 2048
+/-- The kernel checks a table with `n` entries in parts of at most this many. It remembers a lot while it checks a
+theorem, and forgets it afterwards. So small parts are faster, as long as there aren't too many of them. -/
+def partSize (n : Nat) : Nat := min 2048 (max 128 (n / 4096))
 
 /-- Define a table, with a constant for each part. -/
 partial def defineTable (name : Name) (es : Array (Nat × Nat)) (lo hi : Nat) : CoreM Expr := do
-  if hi - lo ≤ partSize then
+  if hi - lo ≤ partSize es.size then
     let name := name.num lo
     addDecl <| .defnDecl {
       name, levelParams := [], type := .const `Connect4.Table [], value := tableExpr es lo hi
@@ -75,7 +75,7 @@ def addCheck (name : Name) (check : Expr) : CoreM Expr := do
 `defineTable` made it, and the proof. -/
 partial def checkTable (name : Name) (f : Expr) (es : Array (Nat × Nat)) (lo hi : Nat) :
     CoreM (Expr × Expr) := do
-  if hi - lo ≤ partSize then
+  if hi - lo ≤ partSize es.size then
     let part := .const (name.num lo) []
     return (part, ← addCheck ((name.num lo).str "ok") (mkApp2 (.const `Connect4.Table.all []) f part))
   else

@@ -2,7 +2,8 @@
 
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
-like every board with up to five columns, every board with two rows, and boards that never end.
+like every board with up to five columns, every board with two rows, and boards that never end. Every board size in the
+published tables has a proof here.
 
 ![Who wins on each board size, from 4 to 12 columns and 4 to 12 rows](assets/boards.png)
 
@@ -88,7 +89,7 @@ second player wins, `=` a draw):
 | **6** | = | 2 | **1** | 2 * | 2 * | 1 * | | | | |
 | **7** | = | 1 | = * | 1 * | 1 * | | | | | |
 | **8** | = | 2 | 1 * | 2 * | | | | | | |
-| **9** | = | 1 | | 1 * | | | | | | |
+| **9** | = | 1 | = * | 1 * | | | | | | |
 | **10** | = | 2 | 1 * | | | | | | | |
 | **11** | = | 1 | | | | | | | | |
 | **12** | = | 2 | | | | | | | | |
@@ -100,8 +101,8 @@ An empty cell isn't proved here. The boards with a `*` take longer, so `lake bui
 
 [John Tromp](https://tromp.github.io/c4/c4.html) and
 [Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many
-boards, with 4 to 12 columns and 4 to 13 rows. The proofs here agree with their tables, and only 7×9 is still
-missing. All together it looks like this:
+boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. All together it
+looks like this:
 
 - **Up to five columns: a draw.** That's proved, see above.
 - **One row: a draw.** That's proved, too.
@@ -183,7 +184,7 @@ positions don't have to be played to the end.
 [Connect4/Plan.lean](Connect4/Plan.lean) and [Connect4/Soundness.lean](Connect4/Soundness.lean) prove that this works.
 
 **A strategy** is a table of positions with an answer to each move of the opponent. For the standard board it has
-27,203 positions, and in each other one a plan takes over. As text it's 76,134 digits, each of them a column:
+19,233 positions, and in each other one a plan takes over. As text it's 52,474 digits, each of them a column:
 [strategies/7x6-first-wins.txt](strategies/7x6-first-wins.txt).
 
 **The checker** ([Connect4/Checker.lean](Connect4/Checker.lean)) goes through the table and makes sure that
@@ -192,7 +193,7 @@ every answer leads to a win, to a plan, or to another position of the table.
 works. Boards are numbers there, with one bit for each cell, because that's what the kernel computes with
 quickly.
 
-**Large boards.** The largest table, for 12×4, has 9,734,107 positions. Such a table is
+**Large boards.** The largest table, for the second player on 7×9, has 13,320,490 positions. Such a table is
 in a file of its own, and many files check their share of it side by side
 ([Connect4/Parts.lean](Connect4/Parts.lean)). The large strategies come from a faster search outside of this repository. That
 makes no difference for the proofs, because Lean checks every table in the same way.

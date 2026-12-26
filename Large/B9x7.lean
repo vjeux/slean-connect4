@@ -22,14 +22,6 @@ import Large.B9x7.Part20
 import Large.B9x7.Part21
 import Large.B9x7.Part22
 import Large.B9x7.Part23
-import Large.B9x7.Part24
-import Large.B9x7.Part25
-import Large.B9x7.Part26
-import Large.B9x7.Part27
-import Large.B9x7.Part28
-import Large.B9x7.Part29
-import Large.B9x7.Part30
-import Large.B9x7.Part31
 
 namespace Connect4
 
