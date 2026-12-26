@@ -1,16 +1,16 @@
 import Lean
 import Connect4.Soundness
-import Connect4.TallChecker
+import Connect4.TallWins
 import Connect4.Wide
-import Search.Tall
+import Search.TallWins
 import Search.Window
 import Search.Terms
 
 /-!
 # `by connect4`
 
-The tactic proves `FirstWins w h`, `SecondWins w h` or `Draw w h`, and for all heights at once,
-`¬FirstWins w (k + 2 * j)` or `¬SecondWins w (k + 2 * j)`. For the boards in `Connect4/Wide.lean` it proves
+The tactic proves `FirstWins w h`, `SecondWins w h` or `Draw w h`, and for all heights at once, with `k + 2 * j` for `h`, the first two of
+them, `¬FirstWins w h` and `¬SecondWins w h`. For the boards in `Connect4/Wide.lean` it proves
 `Fight m x c`. It gets a strategy, either from a file or by searching for one, turns it into a table, and leaves the rest to the kernel: that the table passes the
 checker is a proof by `rfl`. So nothing that the tactic does has to be right.
 -/
@@ -90,6 +90,24 @@ def Goal.prove (g : Goal) (file : Option String) : MetaM (Expr × Expr × Expr �
   return (column, bits, ← proveTable (if g.first then `first else `second) (g.w * ((if g.up then g.h + 3 else g.h) + 1))
     es replies start good)
 
+/-- Prove that a player wins on all boards with `K + 2 * j` rows, with a strategy for the lowest `K - 2` rows. The result is that number, the
+column of the first disc, the table, a proof that it has the start of the game, and a proof that all its entries are good. -/
+def proveTallWins (w K : Nat) (first : Bool) (file : String) : MetaM (Nat × Expr × Expr × Expr × Expr) := do
+  if K < 3 then throwError "the board is too low"
+  let k := K - 2
+  let text ← Goal.getStrategy { w, h := k, up := true, first, win := true } file
+  let (es, replies, column) ← match readTallWinsAny w k first text with
+    | .ok r => pure r
+    | .error e => throwError "this is no strategy: {e}"
+  let c := mkRawNatLit column
+  let w' := mkRawNatLit w
+  let k' := mkRawNatLit k
+  let H := mkRawNatLit (k + 3)
+  return (k, c, ← proveTable (if first then `first else `second) (w * (k + 4)) es replies
+    (fun table => if first then mkAppN (.const ``Table.firstTall []) #[w', k', H, c, table]
+      else mkAppN (.const ``Table.secondTall []) #[w', H, table])
+    (fun table => mkAppN (.const ``Table.goodWin []) #[w', k', H, table]))
+
 /-- Prove `Fight m x c` with a strategy from a file, or by looking for one. The result is the width of the
 small board, the number of bits of a reply, the table and the proofs. -/
 def proveFight (m : Nat) (x : Option Nat) (c : Nat) (discs : Expr) (file : Option String) :
@@ -141,10 +159,26 @@ syntax (name := connect4) "connect4" (ppSpace str)* : tactic
   match type.getAppFnArgs with
   | (``FirstWins, #[w, h]) =>
     need 1
+    if (← instantiateMVars h).nat?.isNone then
+      let some file := files[0]? | throwError "a win at all heights takes a strategy file"
+      let (K, j) ← tall h
+      let (k, c, t, hf, ht) ← proveTallWins (← size w) K true file
+      goal.assign (mkAppN (.const ``firstWins_of_towers []) #[w, mkNatLit k, mkNatLit K, mkRawNatLit (k + 3), c, t, ← mkEqRefl (mkNatLit K),
+        ← mkEqRefl (mkRawNatLit (k + 3)), ← mkDecideProof (← mkLe (mkNatLit 1) (mkNatLit k)), hf, ht, j])
+      IO.setNumHeartbeats heartbeats
+      return
     let (c, k, t, hf, ht) ← Goal.prove { w := ← size w, h := ← size h, first := true, win := true } files[0]?
     goal.assign (mkAppN (.const ``firstWins_of_table []) #[w, h, c, k, t, hf, ht])
   | (``SecondWins, #[w, h]) =>
     need 1
+    if (← instantiateMVars h).nat?.isNone then
+      let some file := files[0]? | throwError "a win at all heights takes a strategy file"
+      let (K, j) ← tall h
+      let (k, _, t, hf, ht) ← proveTallWins (← size w) K false file
+      goal.assign (mkAppN (.const ``secondWins_of_towers []) #[w, mkNatLit k, mkNatLit K, mkRawNatLit (k + 3), t, ← mkEqRefl (mkNatLit K),
+        ← mkEqRefl (mkRawNatLit (k + 3)), ← mkDecideProof (← mkLe (mkNatLit 1) (mkNatLit k)), hf, ht, j])
+      IO.setNumHeartbeats heartbeats
+      return
     let (_, k, t, hf, ht) ← Goal.prove { w := ← size w, h := ← size h, first := false, win := true } files[0]?
     goal.assign (mkAppN (.const ``secondWins_of_table []) #[w, h, k, t, hf, ht])
   | (``Draw, #[w, h]) =>
@@ -186,8 +220,8 @@ syntax (name := connect4) "connect4" (ppSpace str)* : tactic
       goal.assign (mkAppN (.const ``not_secondWins_of_tall [])
         #[w, mkNatLit k, H, c, t, ← mkEqRefl H, ← mkDecideProof (← mkLe (mkNatLit 2) (mkNatLit k)), hf, ht, j])
     | _ => throwError "`connect4` proves `¬FirstWins w h` and `¬SecondWins w h`, also for `h = k + 2 * j`"
-  | _ => throwError "`connect4` proves `FirstWins w h`, `SecondWins w h`, `Draw w h`, `¬FirstWins w h`,
-    `¬SecondWins w h`, the last two also for `h = k + 2 * j` with any `j`, and `Fight m x c`"
+  | _ => throwError "`connect4` proves `FirstWins w h`, `SecondWins w h`, `¬FirstWins w h` and `¬SecondWins w h`, all of them also for
+    `h = k + 2 * j` with any `j`, `Draw w h`, and `Fight m x c`"
   -- a long search is no reason for Lean to give up on the theorem
   IO.setNumHeartbeats heartbeats
 

@@ -79,39 +79,37 @@ end count
 
 /-! ## The game -/
 
-/-- What `p` knows about the steady columns `G`. The cells in `L` are those that the opponent gets there, and `p` those above them. -/
-structure Steady (w h : Nat) (win : Bool) (s : Board) (G : Nat → Bool) (mine L : Nat) : Prop where
-  inside : ∀ c r, r ≤ h → L.testBit (bit h c r) = true →
-    G c = true ∧ c < w ∧ (s c).length ≤ r ∧ (r - (s c).length) % 2 = 0
-  first : ∀ c, c < w → G c = true → (s c).length < h → L.testBit (bit h c (s c).length) = true
-  goes_on : ∀ c r, r + 2 < h → L.testBit (bit h c r) = true →
-    (winning h mine).testBit (bit h c (r + 1)) = true ∨ L.testBit (bit h c (r + 2)) = true
+/-- What `p` knows about the steady columns `G`. The cells in `L` are those that the opponent gets there, and `p` those above them. In a
+cell of `W`, `p` completes a line. -/
+structure Steady (w h : Nat) (win : Bool) (p : Player) (s : Board) (G : Nat → Bool) (L W : Nat → Nat → Prop) : Prop where
+  inside : ∀ c r, L c r → G c = true ∧ c < w ∧ (s c).length ≤ r ∧ r < h ∧ (r - (s c).length) % 2 = 0
+  first : ∀ c, c < w → G c = true → (s c).length < h → L c (s c).length
+  goes_on : ∀ c r, r + 2 < h → L c r → W c (r + 1) ∨ L c (r + 2)
+  wins : ∀ b, Fits w h b → (∀ c r, s.Has p c r → b.Has p c r) → ∀ c r, W c r → b.Has p c r → b.Four w h p
   /-- The opponent can't fill a steady column, or there's only one, and `p` doesn't have to win. -/
-  closed : (win = false ∧ ∀ x y, G x = true → G y = true → x = y) ∨
-    ∀ c r, r ≤ h → L.testBit (bit h c r) = true → r + 1 < h
+  closed : (win = false ∧ ∀ x y, G x = true → G y = true → x = y) ∨ ∀ c r, L c r → r + 1 < h
 
 /-- What's known about the board `b` if the game went on from `s`: a new disc of the opponent is the first new one in its column, or
 it's on a disc of `p`. In a steady column it's in `L`. -/
-structure Since (w h : Nat) (p : Player) (s : Board) (G : Nat → Bool) (L : Nat) (b : Board) : Prop where
+structure Since (w h : Nat) (p : Player) (s : Board) (G : Nat → Bool) (L : Nat → Nat → Prop) (b : Board) : Prop where
   old : ∀ q c r, s.Has q c r → b.Has q c r
   new : ∀ c r, b.Has p.other c r → (s c).length ≤ r → r = (s c).length ∨ ∃ t, r = t + 1 ∧ b.Has p c t
-  second : ∀ c r, c < w → G c = true → b.Has p.other c r → (s c).length ≤ r → L.testBit (bit h c r) = true
+  second : ∀ c r, c < w → G c = true → b.Has p.other c r → (s c).length ≤ r → L c r
 
 /-- What holds before each move of the opponent. -/
-structure Before (w h : Nat) (win : Bool) (p : Player) (s : Board) (G : Nat → Bool) (L : Nat) (b : Board) : Prop
+structure Before (w h : Nat) (win : Bool) (p : Player) (s : Board) (G : Nat → Bool) (L : Nat → Nat → Prop) (b : Board) : Prop
     extends Since w h p s G L b where
   fits : Fits w h b
   /-- When a single steady column is full, it doesn't matter any more how many cells are left. -/
   even : others G h b w % 2 = 0 ∨ win = false ∧ ∀ c, c < w → G c = true → h ≤ (b c).length
-  steady : ∀ c, c < w → G c = true → (b c).length < h → L.testBit (bit h c (b c).length) = true
+  steady : ∀ c, c < w → G c = true → (b c).length < h → L c (b c).length
   longer : ∀ c, (s c).length ≤ (b c).length
   top : ∀ c, (b c).length < h → (s c).length < (b c).length → ∃ t, (b c).length = t + 1 ∧ b.Has p c t
-  above : (∀ c r, r ≤ h → L.testBit (bit h c r) = true → r + 1 < h) →
-    ∀ c r, r ≤ h → L.testBit (bit h c r) = true → b.Has p c (r + 1) ∨ (b c).length ≤ r
+  above : (∀ c r, L c r → r + 1 < h) → ∀ c r, L c r → b.Has p c (r + 1) ∨ (b c).length ≤ r
 
 section game
 
-variable {w h : Nat} {win : Bool} {p : Player} {s b : Board} {G : Nat → Bool} {mine L : Nat}
+variable {w h : Nat} {win : Bool} {p : Player} {s b : Board} {G : Nat → Bool} {L W : Nat → Nat → Prop}
 
 /-- After a disc of the opponent. -/
 theorem Before.since (hb : Before w h win p s G L b) {c : Nat} (hc : b.Legal w h c) :
@@ -130,7 +128,7 @@ theorem Before.since (hb : Before w h win p s G L b) {c : Nat} (hc : b.Legal w h
     · exact hb.steady x hx hG hc.2
 
 /-- After the answer of `p`: on top, or out of turn if the column is full. -/
-theorem Before.next (hst : Steady w h win s G mine L) (hmine : ∀ c r, r ≤ h → mine.testBit (bit h c r) = true → s.Has p c r)
+theorem Before.next (hst : Steady w h win p s G L W)
     (hb : Before w h win p s G L b) {c d : Nat} (hc : b.Legal w h c) (hd : (b.drop p.other c).Legal w h d)
     (hcd : d = c ∨ (b c).length + 1 = h ∧ G d = false ∧ (G c = false ∨ win = false ∧ ∀ x, G x = true → x = c))
     (h4 : ¬((b.drop p.other c).drop p d).Four w h p) : Before w h win p s G L ((b.drop p.other c).drop p d) := by
@@ -159,7 +157,7 @@ theorem Before.next (hst : Steady w h win s G mine L) (hmine : ∀ c r, r ≤ h 
   have hfit : Fits w h ((b.drop p.other c).drop p d) := (hb.fits.drop hc).drop hd
   refine { old := fun q x r hh => has_drop.2 (.inl (hs.old q x r hh)), new := fun x r hh hle => ?_, second := fun x r hx hG hh hle => ?_,
            fits := hfit, even := ?_, steady := fun x hx hG hlt => ?_,
-           longer := fun x => Nat.le_trans (hl x) (grows x), top := fun x h1 h2 => ?_, above := fun hcl x r hr hi => ?_ }
+           longer := fun x => Nat.le_trans (hl x) (grows x), top := fun x h1 h2 => ?_, above := fun hcl x r hi => ?_ }
   · exact (hs.new x r ((has_drop.1 hh).resolve_right fun k => p.other_ne k.1) hle).imp id
       fun ⟨t, e, k⟩ => ⟨t, e, has_drop.2 (.inl k)⟩
   · exact hs.second x r hx hG ((has_drop.1 hh).resolve_right fun k => p.other_ne k.1) hle
@@ -191,8 +189,8 @@ theorem Before.next (hst : Steady w h win s G mine L) (hmine : ∀ c r, r ≤ h 
       subst e
       rw [ld, ite_eq_left rfl, lc, ite_eq_left rfl] at hlt ⊢
       rcases hst.goes_on x _ hlt h0 with hw | hw
-      · refine absurd (four_of_disc hfit (fun c' r hr hi => has_mine.2 (.inl (hb.old _ _ _ (hmine c' r hr hi)))) (by omega) hw ?_) h4
-        exact has_mine.2 (.inr ⟨rfl, (length_drop_same _ _ _).symm⟩)
+      · exact absurd (hst.wins _ hfit (fun c' r hh => has_mine.2 (.inl (hb.old _ _ _ hh))) _ _ hw
+          (has_mine.2 (.inr ⟨rfl, (length_drop_same _ _ _).symm⟩))) h4
       · exact hw
     · have hxd : x ≠ d := fun k => e (k.trans (hdG (k ▸ hG)))
       rw [ld, ite_eq_right hxd, lc, ite_eq_right e]
@@ -204,14 +202,14 @@ theorem Before.next (hst : Steady w h win s G mine L) (hmine : ∀ c r, r ≤ h 
       rw [ld, ite_eq_right e, lc, ite_eq_right hxc] at h1 h2 ⊢
       obtain ⟨t, e', k⟩ := hb.top x h1 h2
       exact ⟨t, e', has_mine.2 (.inl k)⟩
-  · rcases hb.above hcl x r hr hi with hh | hle
+  · rcases hb.above hcl x r hi with hh | hle
     · exact .inl (has_mine.2 (.inl hh))
-    · obtain ⟨hG, hx, _, hpar⟩ := hst.inside x r hr hi
+    · obtain ⟨hG, hx, _, _, hpar⟩ := hst.inside x r hi
       by_cases e : x = c
       · subst e
         have h0 := hb.steady x hx hG hc.2
-        have h1 := hcl x _ (by have := hc.2; omega) h0
-        have h2 := (hst.inside x _ (by have := hc.2; omega) h0).2.2
+        have h1 := hcl x _ h0
+        have h2 := (hst.inside x _ h0).2.2
         have : d = x := hcd.resolve_right fun k => by omega
         subst this
         by_cases e₁ : r = (b d).length
@@ -225,10 +223,10 @@ theorem Before.next (hst : Steady w h win s G mine L) (hmine : ∀ c r, r ≤ h 
         exact .inr hle
 
 /-- `p` reaches the goal if the opponent never completes a line and, if `p` has to win, the cells above `L` give one. -/
-theorem Before.holds (hst : Steady w h win s G mine L) (hmine : ∀ c r, r ≤ h → mine.testBit (bit h c r) = true → s.Has p c r)
+theorem Before.holds (hst : Steady w h win p s G L W)
     (hline : ∀ b, Fits w h b → Since w h p s G L b → ¬b.Four w h p → ¬b.Four w h p.other)
-    (hwin : win = true → ∀ b, Fits w h b → (∀ c r, r ≤ h → mine.testBit (bit h c r) = true → b.Has p c r) →
-      (∀ c r, r ≤ h → L.testBit (bit h c r) = true → b.Has p c (r + 1)) → b.Four w h p) :
+    (hwin : win = true → ∀ b, Fits w h b → (∀ c r, s.Has p c r → b.Has p c r) → (∀ c r, L c r → b.Has p c (r + 1)) →
+      b.Four w h p) :
     ∀ (n : Nat) (b : Board), empties h b w = n → Before w h win p s G L b → ¬b.Four w h p → Holds w h win p b := by
   intro n
   induction n using Nat.strongRecOn with
@@ -239,9 +237,9 @@ theorem Before.holds (hst : Steady w h win s G mine L) (hmine : ∀ c r, r ≤ h
       apply Classical.byContradiction
       intro hno
       have hcl := hst.closed.resolve_left fun k => by rw [hw] at k; cases k.1
-      refine h4 (hwin hw b hb.fits (fun c r hr hi => hb.old _ _ _ (hmine c r hr hi)) fun c r hr hi => ?_)
-      refine (hb.above hcl c r hr hi).resolve_right fun hle => hno ⟨c, (hst.inside c r hr hi).2.1, ?_⟩
-      have := hcl c r hr hi
+      refine h4 (hwin hw b hb.fits (hb.old p) fun c r hi => ?_)
+      refine (hb.above hcl c r hi).resolve_right fun hle => hno ⟨c, (hst.inside c r hi).2.1, ?_⟩
+      have := hcl c r hi
       omega
     refine ⟨hline _ (hb.fits.drop hc) (hb.since hc) (not_four_drop p.ne_other h4), ?_⟩
     have go : ∀ d, (b.drop p.other c).Legal w h d →
@@ -252,7 +250,7 @@ theorem Before.holds (hst : Steady w h win s G mine L) (hmine : ∀ c r, r ≤ h
       refine ⟨d, hd, ?_⟩
       by_cases k4 : ((b.drop p.other c).drop p d).Four w h p
       · exact .inl k4
-      · refine .inr (ih _ ?_ _ rfl (hb.next hst hmine hc hd hcd k4) k4)
+      · refine .inr (ih _ ?_ _ rfl (hb.next hst hc hd hcd k4) k4)
         have := empties_drop (p := p.other) hc
         have := empties_drop (p := p) hd
         omega
@@ -278,7 +276,7 @@ theorem Before.holds (hst : Steady w h win s G mine L) (hmine : ∀ c r, r ≤ h
       | true =>
         have h1 := hb.steady c hc.1 hg hc.2
         obtain ⟨hw, hone⟩ := hst.closed.resolve_right fun k => by
-          have := k c _ (by have := hc.2; omega) h1
+          have := k c _ h1
           omega
         refine any hw (fun d hd => ?_) (.inr ⟨hw, fun x hx => hone x c hx hg⟩)
         cases hgd : G d with
@@ -299,7 +297,7 @@ theorem Before.holds (hst : Steady w h win s G mine L) (hmine : ∀ c r, r ≤ h
           | false => rfl
 
 /-- The start. -/
-theorem Before.start (hst : Steady w h win s G mine L) (hf : Fits w h s) (he : others G h s w % 2 = 0) :
+theorem Before.start (hst : Steady w h win p s G L W) (hf : Fits w h s) (he : others G h s w % 2 = 0) :
     Before w h win p s G L s where
   old _ _ _ hh := hh
   new _ _ hh hle := absurd hh.lt (by omega)
@@ -309,21 +307,21 @@ theorem Before.start (hst : Steady w h win s G mine L) (hf : Fits w h s) (he : o
   steady := hst.first
   longer _ := Nat.le_refl _
   top _ _ hlt := absurd hlt (Nat.lt_irrefl _)
-  above _ c r hr hi := .inr (hst.inside c r hr hi).2.2.1
+  above _ c r hi := .inr (hst.inside c r hi).2.2.1
 
 end game
 
 /-! ## The lines -/
 
 /-- The opponent has no line in all that may come: `A` has the cells of the steady columns. -/
-theorem Since.no_line {w h : Nat} {p : Player} {s b : Board} {G : Nat → Bool} {mine opp next L A : Nat}
+theorem Since.no_line {w h : Nat} {p : Player} {s b : Board} {G : Nat → Bool} {mine opp next L A : Nat} {Lo : Nat → Nat → Prop}
     (hs : Shows w h p s mine opp next) (hq : ¬s.Four w h p.other)
     (hcalm : (((next &&& rows h h w) &&& (opp <<< 1)) &&& (opp <<< 2)) &&& (opp <<< 3) = 0)
     (hlines : ∀ l : Slope, through (l.step h)
       (opp ||| (L ||| ((rows h h w ^^^ (mine ||| opp)) ^^^ ((rows h h w ^^^ (mine ||| opp)) &&& A))))
       ((opp ||| (next &&& rows h h w)) ^^^ ((opp ||| (next &&& rows h h w)) &&& (mine <<< 1))) = false)
-    (hA : ∀ x r, r ≤ h → A.testBit (bit h x r) = true → G x = true)
-    (hf : Fits w h b) (hb : Since w h p s G L b) (h4 : ¬b.Four w h p) : ¬b.Four w h p.other := by
+    (hA : ∀ x r, r ≤ h → A.testBit (bit h x r) = true → G x = true) (hLo : ∀ x r, Lo x r → L.testBit (bit h x r) = true)
+    (hf : Fits w h b) (hb : Since w h p s G Lo b) (h4 : ¬b.Four w h p) : ¬b.Four w h p.other := by
   -- the old discs
   have old : ∀ x r, r < (s x).length → b.Has p.other x r → s.Has p.other x r := by
     intro x r hr hh
@@ -375,7 +373,7 @@ theorem Since.no_line {w h : Nat} {p : Player} {s b : Board} {G : Nat → Bool} 
       · refine .inr ?_
         rw [Nat.testBit_or, Bool.or_eq_true]
         cases hG : G (x + j) with
-        | true => exact .inl (hb.second _ _ hfit.1 hG hh (by omega))
+        | true => exact .inl (hLo _ _ (hb.second _ _ hfit.1 hG hh (by omega)))
         | false =>
           refine .inr ?_
           rw [testBit_diff, Nat.testBit_xor, (testBit_rows (by omega) (by omega)).2 hfit]
@@ -525,7 +523,7 @@ theorem steady_holds {win : Bool} {c : Nat} (hs : Shows w h p s mine opp next) (
   have hin : ∀ x r, r ≤ h → low.testBit (bit h x r) = true → (s x).length ≤ r ∧ (r - (s x).length) % 2 = 0 := by
     intro x r hr hi
     rw [← hlow] at hi
-    refine lowers_ind (P := fun x r => (s x).length ≤ r ∧ (r - (s x).length) % 2 = 0) hgo (fun x r hh => ?_) _ _
+    refine lowers_ind (P := fun x r => (s x).length ≤ r ∧ (r - (s x).length) % 2 = 0) hgo (fun x r _ hh => ?_) _ _
       (fun x r hr hi => ?_) x r hr hi
     · have hh : (s x).length ≤ r ∧ (r - (s x).length) % 2 = 0 := hh
       show (s x).length ≤ r + 2 ∧ (r + 2 - (s x).length) % 2 = 0
@@ -537,20 +535,22 @@ theorem steady_holds {win : Bool} {c : Nat} (hs : Shows w h p s mine opp next) (
       low.testBit (bit h x r) = true ∧ x < w ∧ r < h ∧ picked c x = true) := by
     intro x r hr
     rw [Nat.testBit_and, Bool.and_eq_true, testBit_among w x r hr]
-  have hst : Steady w h win s (picked c) mine (low &&& among h c w) := by
-    refine ⟨fun x r hr hi => ?_, fun x hx hG hl => ?_, fun x r hr hi => ?_, ?_⟩
-    · obtain ⟨h1, h2, _, h3⟩ := (hL x r hr).1 hi
-      exact ⟨h3, h2, hin x r hr h1⟩
-    · refine (hL x _ (by omega)).2 ⟨?_, hx, hl, hG⟩
-      rw [← hlow]
+  have hst : Steady w h win p s (picked c) (fun x r => r ≤ h ∧ (low &&& among h c w).testBit (bit h x r) = true)
+      (fun x r => r ≤ h ∧ (winning h mine).testBit (bit h x r) = true) := by
+    refine ⟨fun x r ⟨hr, hi⟩ => ?_, fun x hx hG hl => ⟨by omega, (hL x _ (by omega)).2 ⟨?_, hx, hl, hG⟩⟩, fun x r hr ⟨_, hi⟩ => ?_,
+      fun b hf hm x r ⟨hr, hi⟩ hh => four_of_disc hf (fun x r hr hi => hm x r ((hs.mine x r hr).1 hi)) hr hi hh, ?_⟩
+    · obtain ⟨h1, h2, h3, h4⟩ := (hL x r hr).1 hi
+      have := hin x r hr h1
+      exact ⟨h4, h2, this.1, h3, this.2⟩
+    · rw [← hlow]
       refine sub_lowers _ _ _ _ ?_
       rw [Nat.testBit_and, Bool.and_eq_true, hs.next _ _ (by omega), testBit_rows (by omega) (by omega)]
       exact ⟨⟨hx, rfl⟩, hx, hl⟩
     · obtain ⟨h1, h2, _, h3⟩ := (hL x r (by omega)).1 hi
       cases hw : (winning h mine).testBit (bit h x (r + 1)) with
-      | true => exact .inl rfl
+      | true => exact .inl ⟨by omega, rfl⟩
       | false =>
-        refine .inr ((hL x _ (by omega)).2 ⟨?_, h2, hr, h3⟩)
+        refine .inr ⟨by omega, (hL x _ (by omega)).2 ⟨?_, h2, hr, h3⟩⟩
         rw [← hlow] at h1 ⊢
         refine lowers_goes_on hgo _ _ (fun x r _ _ => ?_) x r (by omega) h1 ?_
         · show h ≤ r + 2 * ((h - 1) / 2) + 2
@@ -562,25 +562,25 @@ theorem steady_holds {win : Bool} {c : Nat} (hs : Shows w h p s mine opp next) (
         have h2 : c = 2 ^ c.log2 := h2
         rw [picked_eq, h2, Nat.testBit_two_pow, decide_eq_true_eq] at hx hy
         omega
-      · refine .inr fun x r hr hi => ?_
+      · refine .inr fun x r ⟨hr, hi⟩ => ?_
         have : (rows h (h - 1) w).testBit (bit h x r) = true := by rw [← h1, Nat.testBit_or, hi, Bool.true_or]
         have := ((testBit_rows (by omega) hr).1 this).2
         omega
-  refine Before.holds hst (fun x r hr hi => (hs.mine x r hr).1 hi)
+  refine Before.holds hst
     (fun b hf hb k => hb.no_line hs hq hcalm (A := among h c w) (fun | .flat => l₁ | .up => l₂ | .down => l₃)
-      (fun x r hr hi => ((testBit_among w x r hr).1 hi).2.2) hf k)
+      (fun x r hr hi => ((testBit_among w x r hr).1 hi).2.2) (fun x r hi => hi.2) hf k)
     (fun hw b hf hm ha => ?_) _ s rfl (Before.start hst hs.fits ((evenly_iff hs w (Nat.le_refl w)).1 heven)) h4
   have hfour := (pick_iff.1 hwin).elim (fun k => k.2) fun k => by rw [hw] at k; cases k.1
   refine board_of_four hf (fun x r hr hi => ?_) hfour
   rw [Nat.testBit_or, Bool.or_eq_true, Nat.testBit_shiftLeft, Bool.and_eq_true, decide_eq_true_eq] at hi
   rcases hi with hi | ⟨h1, hi⟩
-  · exact hm x r hr hi
+  · exact hm x r ((hs.mine x r hr).1 hi)
   · obtain ⟨x', r', hr', e⟩ := exists_bit h (bit h x r - 1)
     rw [e] at hi
     have h2 := ((hL x' r' hr').1 hi).2.2.1
     have : bit h x r = bit h x' (r' + 1) := by rw [bit_up]; omega
     obtain ⟨rfl, rfl⟩ := (bit_inj hr (by omega)).1 this
-    exact ha x r' hr' hi
+    exact ha x r' ⟨hr', hi⟩
 
 end checker
 

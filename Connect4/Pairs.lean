@@ -61,7 +61,7 @@ theorem lowers_goes_on {h go : Nat}
 /-- Everything in `lowers` comes from `x`, going up two cells at a time. -/
 theorem lowers_ind {h go : Nat} {P : Nat → Nat → Prop}
     (hgo : ∀ c r, r ≤ h → go.testBit (bit h c r) = true → r + 2 < h)
-    (hP : ∀ c r, P c r → P c (r + 2)) :
+    (hP : ∀ c r, go.testBit (bit h c r) = true → P c r → P c (r + 2)) :
     ∀ n x, (∀ c r, r ≤ h → x.testBit (bit h c r) = true → P c r) →
       ∀ c r, r ≤ h → (lowers go n x).testBit (bit h c r) = true → P c r := by
   intro n
@@ -85,7 +85,7 @@ theorem lowers_ind {h go : Nat} {P : Nat → Nat → Prop}
         have : bit h c'' (r'' + 2) = bit h c'' r'' + 2 := rfl
         omega
       obtain ⟨rfl, rfl⟩ := (bit_inj hr' (by omega)).1 this
-      exact hP _ _ (hx _ _ hr'' hi)
+      exact hP _ _ hg (hx _ _ hr'' hi)
 
 /-! ## The pairs of a plan -/
 
@@ -531,13 +531,13 @@ theorem lows {w h : Nat} {b : Board} {X : Nat → Prop} {cs : List Nat} {mine st
     intro c r hr hi
     rw [← hlow] at hi
     refine lowers_ind (P := fun c r => (if c ∈ cs then (b c).length + 1 else (b c).length) ≤ r)
-      (fun c r hr hg => ((go_iff c r hr).1 hg).1.2) (fun c r => by omega) _ _ ?_ c r hr hi
+      (fun c r hr hg => ((go_iff c r hr).1 hg).1.2) (fun c r _ => by omega) _ _ ?_ c r hr hi
     intro c r hr hi
     have := ((start_iff c r hr).1 hi).1.1.2
     omega
   exact ⟨room, apart, goes_on, start_low, above, fun c r hr hi => by
     rw [← hlow] at hi
-    exact lowers_ind (P := fun c _ => ¬X c) (fun c r hr hg => ((go_iff c r hr).1 hg).1.2) (fun _ _ k => k) _ _
+    exact lowers_ind (P := fun c _ => ¬X c) (fun c r hr hg => ((go_iff c r hr).1 hg).1.2) (fun _ _ _ k => k) _ _
       (fun c r hr hi => ((start_iff c r hr).1 hi).2) c r hr hi⟩
 
 end Connect4

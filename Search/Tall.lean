@@ -15,22 +15,25 @@ an answer.
 namespace Connect4.Search
 
 /-- `Size` for the lowest `k` rows. Columns take `k + 4` bits. -/
-def Size.tall (w k : Nat) : Size UInt64 :=
+def Size.lowest (U : Type) [Word U] (w k : Nat) : Size U :=
   let rows (n : Nat) := (List.range w).foldl (fun x c => x ||| ((2 ^ n - 1) <<< (c * (k + 4)))) 0
-  { Size.of UInt64 w (k + 3) with
-    board := (rows k).toUInt64
-    top := (rows k - rows (k - 1)).toUInt64
-    column := (2 ^ k - 1).toUInt64 }
+  { Size.of U w (k + 3) with
+    board := Word.ofNat (rows k)
+    top := Word.ofNat (rows k - rows (k - 1))
+    column := Word.ofNat (2 ^ k - 1) }
+
+/-- The same for boards that fit into one machine word. -/
+abbrev Size.tall (w k : Nat) : Size UInt64 := .lowest UInt64 w k
 
 /-- Are there four bits of `n`, each `d` after the one before, with a bit of `v` among them? -/
-@[inline] def through (d n v : UInt64) : Bool :=
+@[inline] def through {U : Type} [Word U] (d : UInt64) (n v : U) : Bool :=
   let n := n &&& (n >>> d)
   let n := n &&& (n >>> (d + d))
   let v := v ||| (v >>> d)
   n &&& (v ||| (v >>> (d + d))) != 0
 
 /-- Is there such a line in one of the directions other than vertical? -/
-@[inline] def crosses (s : Size UInt64) (n v : UInt64) : Bool :=
+@[inline] def crosses {U : Type} [Word U] (s : Size U) (n v : U) : Bool :=
   through (s.h' + 1) n v || through (s.h' + 2) n v || through s.h' n v
 
 /-- The cells in the three rows from row `k` on that the opponent may get. -/

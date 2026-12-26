@@ -2,8 +2,8 @@
 
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
-like every board with up to five columns, every board with two rows, and boards that never end. Every board size in the
-published tables has a proof here, and so do eight larger ones: 7×11, 7×12, 8×10, 8×11, 9×8, 9×9, 10×7 and 12×5.
+like every board with up to six columns, every board with two rows, and boards that never end. Every board size in the
+published tables has a proof here, and so do eleven larger ones: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 10×7, 11×6 and 12×5.
 
 ![Who wins on each board size, from 4 to 12 columns and 4 to 12 rows](assets/boards.png)
 
@@ -38,6 +38,16 @@ theorem exactly_one_outcome (w h : Nat) :
 theorem draw_up_to_five_columns {w h : Nat} (hw : w ≤ 5) : Draw w h
 ```
 
+**With six columns** it's a draw with 1, 2, 3 or 5 rows. On every other board with six columns somebody wins, however high it is: the
+second player if the number of rows is even, and the first player if it's odd.
+
+```lean
+theorem six_columns (h : Nat) :
+    ((h ≤ 3 ∨ h = 5) ∧ Draw 6 h) ∨
+    (4 ≤ h ∧ h % 2 = 0 ∧ SecondWins 6 h) ∨
+    (7 ≤ h ∧ h % 2 = 1 ∧ FirstWins 6 h)
+```
+
 **With one row it's a draw,** however wide the board is.
 
 ```lean
@@ -69,16 +79,8 @@ theorem draw_halfPlane {height : Option Nat} (h : height ≠ some 0) : Draw (hal
 theorem draw_tower {w : Nat} (h : 0 < w) : Draw (tower w)
 ```
 
-**With six columns and an even number of rows** the first player can't win, however high the board is. The proof is
-short and needs no table.
-
-```lean
-theorem not_firstWins_six_columns {h : Nat} (he : h % 2 = 0) : ¬FirstWins 6 h
-```
-
-**With six or seven columns and an odd number of rows** the second player can't win, however high the board is. For
-each of the two widths, one strategy covers 5, 7, 9 rows and so on: it says what to do in the lowest five rows, and above
-them the answer goes on top.
+**With seven columns and an odd number of rows** the second player can't win, however high the board is. One strategy covers
+5, 7, 9 rows and so on: it says what to do in the lowest five rows, and above them the answer goes on top.
 
 ```lean
 theorem not_secondWins_odd {w h : Nat} (hw : w = 6 ∨ w = 7) (ho : h % 2 = 1) : ¬SecondWins w h
@@ -94,14 +96,16 @@ second player wins, `=` a draw):
 | **3** | = | = | = | = | = | = | = * | = * | | |
 | **4** | = | 2 | = | 2 | 2 | 2 * | 2 * | 2 * | | |
 | **5** | = | = | = | 1 | 1 * | 1 * | 1 * | 1 * | | |
-| **6** | = | 2 | **1** | 2 * | 2 * | 1 * | | | | |
+| **6** | = | 2 | **1** | 2 * | 2 * | 1 * | 1 * | | | |
 | **7** | = | 1 | = * | 1 * | 1 * | 1 * | | | | |
 | **8** | = | 2 | 1 * | 2 * | 1 * | | | | | |
 | **9** | = | 1 | = * | 1 * | 1 * | | | | | |
 | **10** | = | 2 | 1 * | 2 * | | | | | | |
 | **11** | = | 1 | = * | 1 * | | | | | | |
-| **12** | = | 2 | 1 * | | | | | | | |
-| **13 and more** | = | | | | | | | | | |
+| **12** | = | 2 | 1 * | 2 * | | | | | | |
+| **13** | = | 1 | = * | | | | | | | |
+| **14, 16, 18, …** | = | 2 | | | | | | | | |
+| **15, 17, 19, …** | = | 1 | | | | | | | | |
 
 An empty cell isn't proved here. The boards with a `*` take longer, so `lake build` leaves them out.
 
@@ -109,8 +113,8 @@ An empty cell isn't proved here. The boards with a `*` take longer, so `lake bui
 
 [John Tromp](https://tromp.github.io/c4/c4.html) and
 [Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many
-boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Eight boards here are
-larger than those in the tables: 7×11, 7×12, 8×10, 8×11, 9×8, 9×9, 10×7 and 12×5. All together it looks like this:
+boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Eleven boards here are
+larger than those in the tables: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 10×7, 11×6 and 12×5. All together it looks like this:
 
 - **Up to five columns: a draw.** That's proved, see above.
 - **One row: a draw.** That's proved, too.
@@ -122,15 +126,15 @@ larger than those in the tables: 7×11, 7×12, 8×10, 8×11, 9×8, 9×9, 10×7 a
   first player has to make a move they'd rather not make.
 - **Three rows: a draw** on every board that was solved. Whether that changes on wider boards, too, is open.
 - **Six columns:** the second player wins if the number of rows is even and at least 4, and the first player
-  if it's odd and at least 7. Five rows are a draw.
-  [wugang6812](https://github.com/wugang6812/six-column-connect-four) has proved all this for every height.
-- **Seven columns:** the first player wins with 6, 8, 10 and 12 rows, and it's a draw with 4, 5, 7, 9 and 11 rows.
+  if it's odd and at least 7. That's proved, see above.
+  [wugang6812](https://github.com/wugang6812/six-column-connect-four) proved it first.
+- **Seven columns:** the first player wins with 6, 8, 10 and 12 rows, and it's a draw with 4, 5, 7, 9, 11 and 13 rows.
   [wugang6812](https://github.com/wugang6812/seven-column-connect-four) has proved that the first player wins with every
   even number of rows from 6 on. With an odd number of rows the second player can't win, see above. Whether it's a draw
-  or the first player wins there is open from 13 rows on.
+  or the first player wins there is open from 15 rows on.
 - **Eight columns or more, four rows or more: somebody always wins.** It's the second player if the number of
-  rows is even, and the first player if it's odd. There are two known exceptions: the first player also wins with ten
-  columns and six rows, and with nine columns and eight rows.
+  rows is even, and the first player if it's odd. There are three known exceptions: the first player also wins with ten or
+  eleven columns and six rows, and with nine columns and eight rows.
 
 With eight columns or more, and with an odd number of rows on seven, that's only what these boards look like. As the
 boards with two rows show, a pattern like that can end.
@@ -190,7 +194,7 @@ positions don't have to be played to the end.
 - **Groups.** The strongest rule: take two or three columns and always answer inside them, whatever it takes. All moves of the
   opponent are played out there, until answering on top does the rest. If the opponent can't get their part of a line in one of the
   groups, they can't get the line ([Connect4/Duel.lean](Connect4/Duel.lean), [Connect4/Groups.lean](Connect4/Groups.lean)). The
-  first strategy for the standard board had 27,203 positions, and this rule and a search for smaller strategies have brought it down to 3,054.
+  first strategy for the standard board had 27,203 positions, and this rule and a search for smaller strategies have brought it down to 2,629.
 - **Steady columns.** Answering on top goes wrong when your opponent fills a column, because you have to go somewhere else then. That
   gives away the other cells of the column where you go. But it's no harm if there are columns where you never have to do that, and
   what you get there is enough. An even number of empty cells in all other columns sees to it: whenever your opponent fills one of them,
@@ -201,7 +205,7 @@ positions don't have to be played to the end.
 [Connect4/Plan.lean](Connect4/Plan.lean) and [Connect4/Soundness.lean](Connect4/Soundness.lean) prove that this works.
 
 **A strategy** is a table of positions with an answer to each move of the opponent. For the standard board it has
-3,054 positions, and in each other one a plan takes over. As text it's 48,269 characters: a digit is the column of an answer, and a
+2,629 positions, and in each other one a plan takes over. As text it's 40,664 characters: a digit is the column of an answer, and a
 capital letter is an answer after which a plan with groups takes over, followed by the groups
 ([strategies/7x6-first-wins.txt](strategies/7x6-first-wins.txt), and [Search/Strategy.lean](Search/Strategy.lean) explains the format).
 
@@ -211,12 +215,12 @@ every answer leads to a win, to a plan, or to another position of the table.
 works. Boards are numbers there, with one bit for each cell, because that's what the kernel computes with
 quickly.
 
-**Large boards.** The largest table, for the first player on 12×5, has 4,332,208 positions. Such a table is
+**Large boards.** The largest tables, for 12×5 and 7×13, have more than four million positions each. Such a table is
 in a file of its own, and many files check their share of it side by side
 ([Connect4/Parts.lean](Connect4/Parts.lean)). The large strategies come from a faster search outside of this repository. That
 makes no difference for the proofs, because Lean checks every table in the same way.
 
-**Six columns.** With an even number of rows, the second player doesn't lose if they answer on top in the four outer
+**Six columns.** With an even number of rows the second player wins, but not to lose is much easier: they answer on top in the four outer
 columns, answer the first disc in the middle in the other middle column, and go on like that. Then every line has a disc of theirs
 in it ([Connect4/SixColumns.lean](Connect4/SixColumns.lean)). A program found these rules in 1988, see below.
 
@@ -227,6 +231,11 @@ column: whether an odd number of cells is left in it. Then the opponent can take
 answer has to go into another column. [Connect4/TallChecker.lean](Connect4/TallChecker.lean) proves that a
 table which passes keeps its player from losing on all these boards. The largest one has 160,330 positions,
 and it's for the second player on five columns and 9, 11, 13 and so on rows.
+
+For a win you also need a line of four on every one of these boards. Either it's in the lowest `k` rows, or it's in the top row: if
+your opponent can't fill any of four neighbouring columns, you get the last cell of all four
+([Connect4/TallWins.lean](Connect4/TallWins.lean)). With that, one table with 23,712 positions for the lowest eight rows wins on six columns
+and 10, 12, 14 and so on rows, and one with 717,341 positions for the lowest eleven rows wins with 13, 15, 17 and so on.
 
 **All widths at once.** On a board with at most three rows all lines are horizontal, and a player can do most
 of the work in a *window* of a few neighbouring columns. Outside of it the columns go in pairs of neighbours,

@@ -1,0 +1,73 @@
+import Boards.Heights
+import Large.B7x13.Part00
+import Large.B7x13.Part01
+import Large.B7x13.Part02
+import Large.B7x13.Part03
+import Large.B7x13.Part04
+import Large.B7x13.Part05
+import Large.B7x13.Part06
+import Large.B7x13.Part07
+import Large.B7x13.Part08
+import Large.B7x13.Part09
+import Large.B7x13.Part10
+import Large.B7x13.Part11
+import Large.B7x13.Part12
+import Large.B7x13.Part13
+import Large.B7x13.Part14
+import Large.B7x13.Part15
+import Large.B7x13.Part16
+import Large.B7x13.Part17
+import Large.B7x13.Part18
+import Large.B7x13.Part19
+import Large.B7x13.Part20
+import Large.B7x13.Part21
+import Large.B7x13.Part22
+import Large.B7x13.Part23
+import Large.B7x13.Part24
+import Large.B7x13.Part25
+import Large.B7x13.Part26
+import Large.B7x13.Part27
+import Large.B7x13.Part28
+import Large.B7x13.Part29
+import Large.B7x13.Part30
+import Large.B7x13.Part31
+import Large.B7x13.Part32
+import Large.B7x13.Part33
+import Large.B7x13.Part34
+import Large.B7x13.Part35
+import Large.B7x13.Part36
+import Large.B7x13.Part37
+import Large.B7x13.Part38
+import Large.B7x13.Part39
+import Large.B7x13.Part40
+import Large.B7x13.Part41
+import Large.B7x13.Part42
+import Large.B7x13.Part43
+import Large.B7x13.Part44
+import Large.B7x13.Part45
+import Large.B7x13.Part46
+import Large.B7x13.Part47
+import Large.B7x13.Part48
+import Large.B7x13.Part49
+import Large.B7x13.Part50
+import Large.B7x13.Part51
+import Large.B7x13.Part52
+import Large.B7x13.Part53
+import Large.B7x13.Part54
+import Large.B7x13.Part55
+import Large.B7x13.Part56
+import Large.B7x13.Part57
+import Large.B7x13.Part58
+import Large.B7x13.Part59
+import Large.B7x13.Part60
+import Large.B7x13.Part61
+import Large.B7x13.Part62
+import Large.B7x13.Part63
+
+namespace Connect4
+
+theorem not_firstWins_7x13 : ¬FirstWins 7 13 := by connect4_from table_7x13
+
+theorem board_7x13 : Draw 7 13 := draw_iff.2 ⟨not_firstWins_7x13, not_secondWins_odd (.inr rfl) rfl⟩
+
+end Connect4

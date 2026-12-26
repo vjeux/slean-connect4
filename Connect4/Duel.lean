@@ -100,7 +100,7 @@ theorem apart_of {go n start low : Nat} (hlow : lowers go n start = low)
   have par : ∀ c r, r ≤ h → low.testBit (bit h c r) = true → (r + f c) % 2 = 0 := by
     intro c r hr hi
     rw [← hlow] at hi
-    refine lowers_ind (P := fun c r => (r + f c) % 2 = 0) hgo (fun c r hh => ?_) n start (fun c r hr hi => ?_) c r hr hi
+    refine lowers_ind (P := fun c r => (r + f c) % 2 = 0) hgo (fun c r _ hh => ?_) n start (fun c r hr hi => ?_) c r hr hi
     · have hh : (r + f c) % 2 = 0 := hh
       show (r + 2 + f c) % 2 = 0
       omega
