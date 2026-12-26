@@ -3,7 +3,7 @@
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
 like every board with up to five columns, every board with two rows, and boards that never end. Every board size in the
-published tables has a proof here, and so do two larger ones, 7×12 and 8×10.
+published tables has a proof here, and so do four larger ones: 7×12, 8×10, 9×8 and 10×7.
 
 ![Who wins on each board size, from 4 to 12 columns and 4 to 12 rows](assets/boards.png)
 
@@ -87,8 +87,8 @@ second player wins, `=` a draw):
 | **4** | = | 2 | = | 2 | 2 | 2 * | 2 * | 2 * | | |
 | **5** | = | = | = | 1 | 1 * | 1 * | 1 * | | | |
 | **6** | = | 2 | **1** | 2 * | 2 * | 1 * | | | | |
-| **7** | = | 1 | = * | 1 * | 1 * | | | | | |
-| **8** | = | 2 | 1 * | 2 * | | | | | | |
+| **7** | = | 1 | = * | 1 * | 1 * | 1 * | | | | |
+| **8** | = | 2 | 1 * | 2 * | 1 * | | | | | |
 | **9** | = | 1 | = * | 1 * | | | | | | |
 | **10** | = | 2 | 1 * | 2 * | | | | | | |
 | **11** | = | 1 | | | | | | | | |
@@ -101,8 +101,8 @@ An empty cell isn't proved here. The boards with a `*` take longer, so `lake bui
 
 [John Tromp](https://tromp.github.io/c4/c4.html) and
 [Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many
-boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Two boards here are
-larger than those in the tables: 7×12 and 8×10. All together it looks like this:
+boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Four boards here are
+larger than those in the tables: 7×12, 8×10, 9×8 and 10×7. All together it looks like this:
 
 - **Up to five columns: a draw.** That's proved, see above.
 - **One row: a draw.** That's proved, too.
@@ -120,8 +120,8 @@ larger than those in the tables: 7×12 and 8×10. All together it looks like thi
   [wugang6812](https://github.com/wugang6812/seven-column-connect-four) has proved that the first player wins with every
   even number of rows from 6 on.
 - **Eight columns or more, four rows or more: somebody always wins.** It's the second player if the number of
-  rows is even, and the first player if it's odd. There's one known exception: with ten columns and six rows
-  the first player wins.
+  rows is even, and the first player if it's odd. There are two known exceptions: the first player also wins with ten
+  columns and six rows, and with nine columns and eight rows.
 
 With eight columns or more, and with an odd number of rows on seven, that's only what these boards look like. As the
 boards with two rows show, a pattern like that can end.

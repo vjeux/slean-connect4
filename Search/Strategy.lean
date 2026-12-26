@@ -21,6 +21,8 @@ other one. A group ends with marks:
 - `!`: the game in this group has to end with a line of four.
 - `*`: during the game in this group, the cells where `p` wins have to be brought up to date.
 
+`G.` has no groups: `p` answers on top in all columns.
+
 Nothing in this file is trusted either. `Entry` is what the checker gets to see.
 -/
 
@@ -222,6 +224,10 @@ def answersOf (w : Nat) (text : ByteArray) (i : Nat) : Except String Answers := 
           if size == 3 then throw s!"a group with too many columns at {j}"
           group := group + d <<< (5 * size)
           size := size + 1
+        else if c == '.'.toUInt8 && plan == 0 && size == 0 && group == 0 then
+          -- no groups: all columns are answered on top
+          plans := plans.push 0
+          open? := false
         else if c == ','.toUInt8 || c == '.'.toUInt8 then
           if size < 2 then throw s!"a group with too few columns at {j}"
           -- a pair has a column next to the board as its third one
