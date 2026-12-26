@@ -117,12 +117,14 @@ larger than those in the tables: 7×12 and 8×10. All together it looks like thi
   if it's odd and at least 7. Five rows are a draw.
   [wugang6812](https://github.com/wugang6812/six-column-connect-four) has proved all this for every height.
 - **Seven columns:** the first player wins with 6, 8, 10 and 12 rows, and it's a draw with 4, 5, 7 and 9 rows.
+  [wugang6812](https://github.com/wugang6812/seven-column-connect-four) has proved that the first player wins with every
+  even number of rows from 6 on.
 - **Eight columns or more, four rows or more: somebody always wins.** It's the second player if the number of
   rows is even, and the first player if it's odd. There's one known exception: with ten columns and six rows
   the first player wins.
 
-The last two are only what these boards look like. As the boards with two rows show, a pattern like that
-can end.
+With eight columns or more, and with an odd number of rows on seven, that's only what these boards look like. As the
+boards with two rows show, a pattern like that can end.
 
 ## What you have to trust
 
@@ -256,10 +258,10 @@ lake exe solve window 11 outside 5 strategies/window-11.txt
 - For boards with [five](https://github.com/wugang6812/five-column-connect-four) and
   [six](https://github.com/wugang6812/six-column-connect-four) columns and any number of rows, there are Lean proofs
   by wugang6812, also for boards with that many columns and no top. That a line can come too late is from there, and so are columns
-  that switch. For
-  the standard board there's a program with a proof in Rattle by
+  that switch. Another proof of theirs covers [seven](https://github.com/wugang6812/seven-column-connect-four) columns with
+  every even number of rows from 6 on. For the standard board there's a program with a proof in Rattle by
   [raid-teyar](https://github.com/raid-teyar/connect-four-proof).
 
 ## License
 
-Apache 2.0
+MIT
