@@ -78,7 +78,7 @@ def Goal.prove (g : Goal) (file : Option String) : MetaM (Expr × Expr × Expr �
   let w := mkRawNatLit g.w
   let h := mkRawNatLit g.h
   let H := mkRawNatLit (g.h + 3)
-  let bits := mkRawNatLit (replyBits g.w)
+  let bits := mkRawNatLit sizeBits
   let start := fun table => match g.up, g.first with
     | true, true => mkAppN (.const ``Table.firstTall []) #[w, h, H, column, table]
     | true, false => mkAppN (.const ``Table.secondTall []) #[w, H, table]
@@ -111,9 +111,10 @@ def proveFight (m : Nat) (x : Option Nat) (c : Nat) (discs : Expr) (file : Optio
     | .error e => throwError "this is no strategy: {e}"
   let w := mkRawNatLit (m + 3)
   let h := mkRawNatLit 2
-  return (w, mkRawNatLit (replyBits (m + 3)), ← proveTable `fight ((m + 3) * 3) (numbers es) replies
+  let bits := mkRawNatLit sizeBits
+  return (w, bits, ← proveTable `fight ((m + 3) * 3) (numbers es) replies
     (fun table => mkAppN (.const ``Table.position []) #[w, h, discs, table])
-    (fun table => mkAppN (.const ``Table.good []) #[w, h, toExpr true, mkRawNatLit (replyBits (m + 3)), table]))
+    (fun table => mkAppN (.const ``Table.good []) #[w, h, toExpr true, bits, table]))
 
 /-- `by connect4` proves who wins on a board of a given size. `by connect4 "file"` takes the strategy from
 a file; for a draw there are two strategies and two files. -/

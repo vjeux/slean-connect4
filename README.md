@@ -3,7 +3,7 @@
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
 like every board with up to five columns, every board with two rows, and boards that never end. Every board size in the
-published tables has a proof here.
+published tables has a proof here, and so do two larger ones, 7×12 and 8×10.
 
 ![Who wins on each board size, from 4 to 12 columns and 4 to 12 rows](assets/boards.png)
 
@@ -90,9 +90,9 @@ second player wins, `=` a draw):
 | **7** | = | 1 | = * | 1 * | 1 * | | | | | |
 | **8** | = | 2 | 1 * | 2 * | | | | | | |
 | **9** | = | 1 | = * | 1 * | | | | | | |
-| **10** | = | 2 | 1 * | | | | | | | |
+| **10** | = | 2 | 1 * | 2 * | | | | | | |
 | **11** | = | 1 | | | | | | | | |
-| **12** | = | 2 | | | | | | | | |
+| **12** | = | 2 | 1 * | | | | | | | |
 | **13 and more** | = | | | | | | | | | |
 
 An empty cell isn't proved here. The boards with a `*` take longer, so `lake build` leaves them out.
@@ -101,8 +101,8 @@ An empty cell isn't proved here. The boards with a `*` take longer, so `lake bui
 
 [John Tromp](https://tromp.github.io/c4/c4.html) and
 [Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many
-boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. All together it
-looks like this:
+boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Two boards here are
+larger than those in the tables: 7×12 and 8×10. All together it looks like this:
 
 - **Up to five columns: a draw.** That's proved, see above.
 - **One row: a draw.** That's proved, too.
@@ -116,7 +116,7 @@ looks like this:
 - **Six columns:** the second player wins if the number of rows is even and at least 4, and the first player
   if it's odd and at least 7. Five rows are a draw.
   [wugang6812](https://github.com/wugang6812/six-column-connect-four) has proved all this for every height.
-- **Seven columns:** the first player wins with 6, 8 and 10 rows, and it's a draw with 4, 5, 7 and 9 rows.
+- **Seven columns:** the first player wins with 6, 8, 10 and 12 rows, and it's a draw with 4, 5, 7 and 9 rows.
 - **Eight columns or more, four rows or more: somebody always wins.** It's the second player if the number of
   rows is even, and the first player if it's odd. There's one known exception: with ten columns and six rows
   the first player wins.
@@ -148,9 +148,8 @@ lake build
 lake env lean Audit.lean
 ```
 
-`lean-toolchain` names the version of slean, and elan fetches it. The build takes about six
-minutes if each board gets a processor of its own, and about twenty minutes on a single one. The standard board
-alone takes 20 seconds (`lake build Boards.B7x6`). The last command prints the axioms.
+`lean-toolchain` names the version of slean, and elan fetches it. The build takes a few
+minutes, and the standard board alone takes seconds (`lake build Boards.B7x6`). The last command prints the axioms.
 
 The boards with a `*` have to be asked for:
 
@@ -159,8 +158,7 @@ lake build Large
 lake env lean AuditLarge.lean
 ```
 
-That takes hours, and the largest boards need a lot of memory. One board at a time works, too, for example
-`lake build Large.B8x8`.
+The largest boards need a lot of time and memory. One board at a time works, too, for example `lake build Large.B8x8`.
 
 ## How it works
 
@@ -178,14 +176,19 @@ positions don't have to be played to the end.
 - **Switching.** Two columns with an odd number of empty cells can also do without a pair. Answer on top in both of
   them until your opponent fills one, and then drop a disc into the other. From there on the two of you have swapped
   cells in that column ([Connect4/Switch.lean](Connect4/Switch.lean)).
+- **Groups.** The strongest rule: take two or three columns and always answer inside them, whatever it takes. All moves of the
+  opponent are played out there, until answering on top does the rest. If the opponent can't get their part of a line in one of the
+  groups, they can't get the line ([Connect4/Duel.lean](Connect4/Duel.lean), [Connect4/Groups.lean](Connect4/Groups.lean)). The
+  first strategy for the standard board had 27,203 positions, and this rule and a search for smaller strategies have brought it down to 3,054.
 - **Too late.** A line of the opponent does no harm if you have one before they can complete it.
 - **Blocking.** If you only want not to lose, it's enough to have a pair in every line the opponent could still get.
 
 [Connect4/Plan.lean](Connect4/Plan.lean) and [Connect4/Soundness.lean](Connect4/Soundness.lean) prove that this works.
 
 **A strategy** is a table of positions with an answer to each move of the opponent. For the standard board it has
-19,233 positions, and in each other one a plan takes over. As text it's 52,474 digits, each of them a column:
-[strategies/7x6-first-wins.txt](strategies/7x6-first-wins.txt).
+3,054 positions, and in each other one a plan takes over. As text it's 48,269 characters: a digit is the column of an answer, and a
+capital letter is an answer after which a plan with groups takes over, followed by the groups
+([strategies/7x6-first-wins.txt](strategies/7x6-first-wins.txt), and [Search/Strategy.lean](Search/Strategy.lean) explains the format).
 
 **The checker** ([Connect4/Checker.lean](Connect4/Checker.lean)) goes through the table and makes sure that
 every answer leads to a win, to a plan, or to another position of the table.
@@ -193,7 +196,7 @@ every answer leads to a win, to a plan, or to another position of the table.
 works. Boards are numbers there, with one bit for each cell, because that's what the kernel computes with
 quickly.
 
-**Large boards.** The largest table, for the second player on 7×9, has 13,320,490 positions. Such a table is
+**Large boards.** The largest table, for the second player on 7×9, has 5,256,273 positions. Such a table is
 in a file of its own, and many files check their share of it side by side
 ([Connect4/Parts.lean](Connect4/Parts.lean)). The large strategies come from a faster search outside of this repository. That
 makes no difference for the proofs, because Lean checks every table in the same way.

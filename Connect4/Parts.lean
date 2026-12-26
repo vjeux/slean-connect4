@@ -86,7 +86,7 @@ elab "connect4_table " t:ident " for " type:term " from " file:str : command => 
     else mkAppN (.const ``Table.second []) #[w, h, table]
   addDecl <| .defnDecl {
     name := name.str "good", levelParams := [], type := ← mkArrow (.const ``Nat []) (.const ``Bool [])
-    value := mkAppN (.const ``Table.good []) #[w, h, toExpr g.win, mkRawNatLit (replyBits g.w), table]
+    value := mkAppN (.const ``Table.good []) #[w, h, toExpr g.win, mkRawNatLit sizeBits, table]
     hints := .opaque, safety := .safe }
 
 /-- `connect4_check T i of n` checks every `n`th part of the table `T`, from part `i` on. -/

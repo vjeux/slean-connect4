@@ -29,7 +29,7 @@ structure Problem where
   size : Size UInt64
   solve : (mine opp next : UInt64) → FloatArray → FloatArray × Bool
   write : Option Nat → FloatArray → Except String (String × Nat)
-  read : Bool → String → Except String (Array (Entry UInt64) × Array Nat × Nat)
+  read : Bool → String → Except String (Array (Entry UInt64))
 
 /-- Look for the strategy in a window. -/
 def solveWindow (m : Nat) (x : Option Nat) (c : Nat) (file : String) (size : Nat) : IO UInt32 := do
@@ -68,10 +68,10 @@ def main (args : List String) : IO UInt32 := do
     return 1
   let task : Problem := if up then
       let s := Size.tall w h
-      { size := s, solve := solveTall s, write := writeTall s, read := readTall w h }
+      { size := s, solve := solveTall s, write := writeTall s, read := fun first text => (·.1) <$> readTall w h first text }
     else
       let s := Size.of UInt64 w h
-      { size := s, solve := Connect4.Search.solve s win, write := write s win, read := read UInt64 w h win }
+      { size := s, solve := Connect4.Search.solve s win, write := write s win, read := fun first text => (·.1) <$> Connect4.Search.read UInt64 w h win first text }
   let size := (rest.head?.bind String.toNat?).getD 20000000
   let t₀ ← IO.monoMsNow
   let time : IO String := return s!"{((← IO.monoMsNow) - t₀) / 1000} s"
@@ -92,6 +92,6 @@ def main (args : List String) : IO UInt32 := do
         IO.println s!"{n} positions, {text.length} answers, written to {file} ({← time})"
         match task.read first.isSome text with
         | .error e => IO.eprintln e; return 1
-        | .ok (es, _) => IO.println s!"read back: {es.size} positions ({← time})"
+        | .ok es => IO.println s!"read back: {es.size} positions ({← time})"
         return 0
   return 2

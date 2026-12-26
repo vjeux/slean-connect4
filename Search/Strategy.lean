@@ -1,6 +1,7 @@
 import Std.Data.HashMap
 import Std.Data.HashSet
 import Search.Basic
+import Search.Games
 
 /-!
 # Strategies as text
@@ -10,6 +11,15 @@ game, that's the first digit. Then come the positions with the opponent to move,
 they're met, and each has one digit for each move of the opponent that has to be answered, from left to
 right: the column of the answer. A move after which `p` wins at once needs no digit, and a position that a
 plan settles isn't listed.
+
+If the answer is a capital letter, `A` for column 0, `B` for column 1 and so on, then a plan with groups takes over from there
+(see `groups` in `Connect4/Checker.lean`), and the groups come right after it. `C04_/,13!*.` has the columns 0 and 4 in one group and 1 and 3 in the
+other one. A group ends with marks:
+
+- `_`, `/` and `\`: it takes care of all lines in this direction that go through it. Without the mark, a line that goes through a later group, too, is
+  left to that one.
+- `!`: the game in this group has to end with a line of four.
+- `*`: during the game in this group, the cells where `p` wins have to be brought up to date.
 
 Nothing in this file is trusted either. `Entry` is what the checker gets to see.
 -/
@@ -44,31 +54,32 @@ structure Met (U : Type) [Word U] where
 @[specialize] def Met.add (l : Met U) (mine opp next : U) : Met U :=
   ⟨l.entries.push ⟨mine, opp, next⟩, l.index.insert (mine + next)⟩
 
-/-- How many bits a reply takes. -/
-def replyBits (w : Nat) : Nat := 8 + 10 * (w / 2)
+/-- In an entry of the table, this many bits say how many bits a reply takes. -/
+def sizeBits : Nat := 16
+
+/-- How many bits a number has. -/
+def bitsOf (n : Nat) : Nat := if n == 0 then 0 else n.log2 + 1
 
 /-- Go through the positions in order. For each move of the opponent that has to be answered, `pick`
-says in which column. The result is the list of positions and, for each, the replies in the form in which
-the checker wants them. -/
+says in which column. The result is the list of positions. -/
 @[specialize] partial def walk {σ : Type} (s : Size U) (win : Bool)
     (pick : σ → Met U → (mine opp next : U) → Except String (Nat × σ))
     (start : U × U × U)
-    (init : σ) : Except String (Array (Entry U) × Array Nat × σ) := do
+    (init : σ) : Except String (Array (Entry U) × σ) := do
   let (mine, opp, next) := start
-  go 0 (({} : Met U).add mine opp next) #[] init
+  go 0 (({} : Met U).add mine opp next) init
 where
-  go (i : Nat) (l : Met U) (replies : Array Nat) (st : σ) : Except String (Array (Entry U) × Array Nat × σ) := do
+  go (i : Nat) (l : Met U) (st : σ) : Except String (Array (Entry U) × σ) := do
     if h : i < l.entries.size then
       let ⟨mine, opp, next⟩ := l.entries[i]
-      let (l, code, st) ← answers mine opp next (winning s mine &&& s.board) 0 l 0 st
-      go (i + 1) l (replies.push code) st
-    else return (l.entries, replies, st)
+      let (l, st) ← answers mine opp next (winning s mine &&& s.board) 0 l st
+      go (i + 1) l st
+    else return (l.entries, st)
   /-- The answers to the moves in column `c` and to the right of it. -/
-  answers (mine opp next wins : U) (c : Nat) (l : Met U) (code : Nat) (st : σ) :
-      Except String (Met U × Nat × σ) := do
-    if c == s.w then return (l, code, st)
+  answers (mine opp next wins : U) (c : Nat) (l : Met U) (st : σ) : Except String (Met U × σ) := do
+    if c == s.w then return (l, st)
     let m := landing s next c
-    if m == 0 || wins &&& (next + m) != 0 then answers mine opp next wins (c + 1) l code st
+    if m == 0 || wins &&& (next + m) != 0 then answers mine opp next wins (c + 1) l st
     else
       let opp' := opp ||| m
       let next' := next + m
@@ -77,15 +88,8 @@ where
       if r == 0 then throw s!"column {d} is full"
       let mine' := mine ||| r
       let next' := next' + r
-      let (l, q) := match settled s win mine' opp' next' with
-        | .block q => (l, d + 32 * 3 + 256 * q)
-        | .plan q => (l, d + 32 * 2 + 256 * q)
-        | .switch q => (l, d + 32 * 4 + 256 * q)
-        | .no =>
-          if l.has mine' next' then (l, d)
-          else if l.has (mirror s mine') (mirror s next') then (l, d + 32)
-          else (l.add mine' opp' next', d)
-      answers mine opp next wins (c + 1) l (code + q <<< (replyBits s.w * c)) st
+      let known := settled s win mine' opp' next' != .no || l.has mine' next' || l.has (mirror s mine') (mirror s next')
+      answers mine opp next wins (c + 1) (if known then l else l.add mine' opp' next') st
 
 /-! ## Writing a strategy -/
 
@@ -157,7 +161,7 @@ def writeFrom (s : Size UInt64) (win : Bool) (start : UInt64 × UInt64 × UInt64
     Except String (String × Nat) := do
   let (mine, opp, next) := start
   let (_, st) := cost s win mine opp next { tt }
-  let (entries, _, st) ← walk s win (pickCheapest s win) start st
+  let (entries, st) ← walk s win (pickCheapest s win) start st
   return (st.text, entries.size)
 
 /-- Write down a strategy for a solved game. -/
@@ -190,15 +194,67 @@ def readDigit (bytes : ByteArray) (i : Nat) : Except String (Nat × Nat) := do
 Most of the work is to see which positions a plan settles, and all processors share it. The positions that are known but not looked at yet
 are dealt out, and what comes back is put together in order. The result is the same as that of `walk`. -/
 
-/-- The digits of a text from `i` on, as numbers and without the white space. -/
-def digitsOf (text : ByteArray) (i : Nat) : Except String ByteArray := do
-  let mut out := ByteArray.emptyWithCapacity (text.size - i)
+/-- The answers in a text. -/
+structure Answers where
+  /-- The column of each answer, and 32 more if there's a plan with groups. -/
+  columns : ByteArray
+  /-- The plans with groups, in the form in which the checker wants them. -/
+  plans : Array Nat
+  /-- How many of these plans come before the answers 0, 1024, 2048 and so on. -/
+  before : Array Nat
+
+/-- The answers in a text from `i` on, for a board with `w` columns. -/
+def answersOf (w : Nat) (text : ByteArray) (i : Nat) : Except String Answers := do
+  let mut columns := ByteArray.emptyWithCapacity (text.size - i)
+  let mut plans := #[]
+  let mut before := #[]
+  -- the plan that's being read: how many groups are complete, and the columns and marks of the next one
+  let mut open? := false
+  let mut plan := 0
+  let mut groups := 0
+  let mut size := 0
+  let mut group := 0
   for j in [i:text.size] do
     let c := text.get! j
     if c > 32 then
-      let some d := digit c | throw s!"unexpected character at {j}"
-      out := out.push d.toUInt8
-  return out
+      if open? then
+        if let some d := digit c then
+          if size == 3 then throw s!"a group with too many columns at {j}"
+          group := group + d <<< (5 * size)
+          size := size + 1
+        else if c == ','.toUInt8 || c == '.'.toUInt8 then
+          if size < 2 then throw s!"a group with too few columns at {j}"
+          -- a pair has a column next to the board as its third one
+          if size == 2 then group := group + w <<< 10
+          plan := plan + group <<< (20 * groups)
+          groups := groups + 1
+          size := 0
+          group := 0
+          if c == '.'.toUInt8 then
+            plans := plans.push plan
+            plan := 0
+            groups := 0
+            open? := false
+        else
+          let some k := #['_', '/', '\\', '!', '*'].findIdx? (·.toUInt8 == c) | throw s!"unexpected character at {j}"
+          group := group ||| (1 <<< (15 + k))
+      else
+        if columns.size % 1024 == 0 then before := before.push plans.size
+        if let some d := digit c then columns := columns.push d.toUInt8
+        else if 65 ≤ c && c ≤ 90 then
+          columns := columns.push (c - 65 + 32)
+          open? := true
+        else throw s!"unexpected character at {j}"
+  if open? then throw "it ends too early"
+  return { columns, plans, before }
+
+/-- How many plans with groups come before the answer `i`. -/
+def Answers.plansBefore (a : Answers) (i : Nat) : Nat := Id.run do
+  let i := min i a.columns.size
+  let mut n := a.before.getD (i / 1024) a.plans.size
+  for j in [i - i % 1024 : i] do
+    if a.columns.get! j ≥ 32 then n := n + 1
+  return n
 
 /-- A position that an answer leads to and that no plan settles. `key` and `mirrored` are what it and its mirror image are remembered by,
 and `column` is where the opponent moved. -/
@@ -218,19 +274,26 @@ structure Step (U : Type) where
     unless m == 0 || wins &&& (e.next + m) != 0 do n := n + 1
   return n
 
-/-- The answers in one position, with the digits from `i` on. The reply is as the checker wants it, except that it doesn't say yet which
-positions are in the table as their mirror image. -/
-@[specialize] def answersAt (s : Size U) (win : Bool) (digits : ByteArray) (e : Entry U) (i : Nat) :
-    Except String (Nat × Array (Step U) × Nat) := do
+/-- The replies in one position, as the checker wants them: how many bits each takes, and one after the other. -/
+structure Replies where
+  size : Nat
+  code : Nat
+  deriving Inhabited
+
+/-- The answers in one position, from answer `i` and plan `j` on. They don't say yet which positions are in the table as their mirror image. -/
+@[specialize] def answersAt (s : Size U) (win : Bool) (a : Answers) (e : Entry U) (i j : Nat) :
+    Except String (Replies × Array (Step U) × Nat × Nat) := do
   let wins := winning s e.mine &&& s.board
   let mut i := i
-  let mut code := 0
+  let mut j := j
+  let mut replies : Array (Nat × Nat) := #[]
   let mut steps : Array (Step U) := #[]
   for c in [0:s.w] do
     let m := landing s e.next c
     unless m == 0 || wins &&& (e.next + m) != 0 do
-      if i ≥ digits.size then throw "it ends too early"
-      let d := (digits.get! i).toNat
+      if i ≥ a.columns.size then throw "it ends too early"
+      let x := (a.columns.get! i).toNat
+      let d := x % 32
       i := i + 1
       let opp := e.opp ||| m
       let next := e.next + m
@@ -238,18 +301,26 @@ positions are in the table as their mirror image. -/
       if r == 0 then throw s!"column {d} is full"
       let mine := e.mine ||| r
       let next := next + r
-      match settled s win mine opp next with
-      | .block q => code := code + (d + 32 * 3 + 256 * q) <<< (replyBits s.w * c)
-      | .plan q => code := code + (d + 32 * 2 + 256 * q) <<< (replyBits s.w * c)
-      | .switch q => code := code + (d + 32 * 4 + 256 * q) <<< (replyBits s.w * c)
+      if x ≥ 32 then
+        let q := a.plans[j]!
+        let r ← scripts s win mine opp next q
+        -- the groups, 20 bits that are 0, and the answers
+        replies := replies.push (c, d + 32 * 5 + 256 * (q + r.bits <<< (20 * ((bitsOf q + 19) / 20 + 1))))
+        j := j + 1
+      else match settled s win mine opp next with
+      | .block q => replies := replies.push (c, d + 32 * 3 + 256 * q)
+      | .plan q => replies := replies.push (c, d + 32 * 2 + 256 * q)
+      | .switch q => replies := replies.push (c, d + 32 * 4 + 256 * q)
       | .no =>
-        code := code + d <<< (replyBits s.w * c)
+        replies := replies.push (c, d)
         steps := steps.push ⟨⟨mine, opp, next⟩, mine + next, mirror s mine + mirror s next, c⟩
-  return (code, steps, i)
+  let size : Nat := replies.foldl (fun n (_, r) => max n (bitsOf r)) 8
+  if size ≥ 2 ^ sizeBits then throw "a game with too many answers"
+  return (⟨size, replies.foldl (fun x (c, r) => x ||| (r <<< (size * c))) 0⟩, steps, i, j)
 
 /-- The positions of a strategy and the replies. `level` has the positions that are known but not looked at yet, and `index` all that are
 known. -/
-@[specialize] partial def levels (s : Size U) (win : Bool) (digits : ByteArray) (level : Array (Entry U)) (i : Nat)
+@[specialize] partial def levels (s : Size U) (win : Bool) (a : Answers) (level : Array (Entry U)) (i : Nat)
     (index : Std.HashSet U) (entries : Array (Entry U)) (replies : Array Nat) :
     Except String (Array (Entry U) × Array Nat) := do
   if level.isEmpty then return (entries, replies)
@@ -261,15 +332,17 @@ known. -/
     for j in [k * size : min level.size ((k + 1) * size)] do n := n + needs s level[j]!
     return n
   let mut i := i
-  let mut tasks : Array (Task (Except String (Array (Nat × Array (Step U))))) := Array.mkEmpty shares
+  let mut tasks : Array (Task (Except String (Array (Replies × Array (Step U))))) := Array.mkEmpty shares
   for k in [0:shares], count in counts do
     let start := i
     tasks := tasks.push <| Task.spawn fun _ => do
       let mut i := start
+      let mut plan := a.plansBefore start
       let mut out := Array.mkEmpty size
       for j in [k * size : min level.size ((k + 1) * size)] do
-        let (code, steps, i') ← answersAt s win digits level[j]! i
+        let (code, steps, i', plan') ← answersAt s win a level[j]! i plan
         i := i'
+        plan := plan'
         out := out.push (code, steps)
       return out
     i := i + count.get
@@ -277,22 +350,22 @@ known. -/
   let mut replies := replies
   let mut next : Array (Entry U) := #[]
   for task in tasks do
-    for (code, steps) in ← task.get do
+    for (⟨size, code⟩, steps) in ← task.get do
       let mut code := code
       for step in steps do
         unless index.contains step.key do
-          if index.contains step.mirrored then code := code + 32 <<< (replyBits s.w * step.column)
+          if index.contains step.mirrored then code := code + 32 <<< (size * step.column)
           else
             index := index.insert step.key
             next := next.push step.entry
-      replies := replies.push code
-  levels s win digits next i index (entries ++ level) replies
+      replies := replies.push (size + code <<< sizeBits)
+  levels s win a next i index (entries ++ level) replies
 
 /-- The positions of a strategy from a given position on, and the replies, from the text. -/
 @[specialize] def readFrom (s : Size U) (win : Bool) (start : U × U × U) (bytes : ByteArray) (i : Nat) :
     Except String (Array (Entry U) × Array Nat) := do
   let (mine, opp, next) := start
-  levels s win (← digitsOf bytes i) #[⟨mine, opp, next⟩] 0 (Std.HashSet.emptyWithCapacity.insert (mine + next)) #[] #[]
+  levels s win (← answersOf s.w bytes i) #[⟨mine, opp, next⟩] 0 (Std.HashSet.emptyWithCapacity.insert (mine + next)) #[] #[]
 
 /-- The positions of a strategy, the replies, and the column of the first disc, from the text. -/
 @[specialize] def read (U : Type) [Word U] (w h : Nat) (win first : Bool) (text : String) :
@@ -311,10 +384,10 @@ known. -/
 def readAny (w h : Nat) (win first : Bool) (text : String) :
     Except String (Array (Nat × Nat × Nat) × Array Nat × Nat) := do
   if w * (h + 1) ≤ 64 then
-    let (es, rs, c) ← read UInt64 w h win first text
-    return (numbers es, rs, c)
+    let (es, r) ← read UInt64 w h win first text
+    return (numbers es, r)
   else
-    let (es, rs, c) ← read Wide w h win first text
-    return (numbers es, rs, c)
+    let (es, r) ← read Wide w h win first text
+    return (numbers es, r)
 
 end Connect4.Search

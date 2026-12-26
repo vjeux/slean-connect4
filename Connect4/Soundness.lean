@@ -1,4 +1,4 @@
-import Connect4.Switch
+import Connect4.Groups
 
 /-!
 # The checker is right
@@ -367,7 +367,7 @@ theorem switches_holds {w h : Nat} {win : Bool} {p : Player} {b : Board} {mine o
       rcases hx with rfl | rfl
       · exact hle.1
       · exact hle.2
-    refine ⟨?_, hrules, d, hd, hld, hS', fun x hx' r hr hh => hS.2 x hx' r hr ?_⟩
+    refine ⟨?_, hrules, d, hd, hld, .inr ⟨hS', fun x hx' r hr hh => hS.2 x hx' r hr ?_⟩⟩
     · by_cases o : Odd h (b' c).length
       · exact sub_all _ (fst hx _ hlen hc.2 o)
       · exact snd hx _ hlen hc.2 o
@@ -771,9 +771,12 @@ theorem reply_holds {w h : Nat} {win : Bool} {p : Player} {t : Table} {b : Board
     rw [Bool.not_eq_true'] at hw
     subst hw
     exact go (some?_iff.1 hm) fun _ _ hs' _ _ => safe_pairs_holds hs' hd
-  | kind + 4 =>
+  | 4 =>
     obtain ⟨hm, hr⟩ := both_iff.1 hr
     exact go (some?_iff.1 hm) fun k4 _ hs' _ _ => switches_holds hs' hr k4
+  | kind + 5 =>
+    obtain ⟨hm, hr⟩ := both_iff.1 hr
+    exact go (some?_iff.1 hm) fun k4 _ hs' _ _ => groups_holds hs' hr k4
 
 /-- **The checker is right:** if it accepts a table, then `p` reaches the goal from every position in
 the table. -/

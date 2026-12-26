@@ -362,7 +362,8 @@ theorem Running.holds {S : Board → Prop} (hp : Plan w h win p s R X Mid End mi
     (hstay : ∀ b c d, S b → ¬X c → ¬X d → S ((b.drop p.other c).drop p d))
     (hmove : ∀ b c, S b → Running w h p s R X mine low theirs b → b.Legal w h c → X c →
       theirs.testBit (bit h c (b c).length) = true ∧ Mid (b.drop p.other c) ∧
-        ∃ d, X d ∧ (b.drop p.other c).Legal w h d ∧ S ((b.drop p.other c).drop p d)) :
+        ∃ d, X d ∧ (b.drop p.other c).Legal w h d ∧
+          (((b.drop p.other c).drop p d).Four w h p ∨ S ((b.drop p.other c).drop p d))) :
     ∀ (n : Nat) (b : Board), empties h b w = n → Running w h p s R X mine low theirs b → S b → ¬b.Four w h p →
     Holds w h win p b := by
   intro n
@@ -391,14 +392,14 @@ theorem Running.holds {S : Board → Prop} (hp : Plan w h win p s R X Mid End mi
       have go : ∀ d, (b.drop p.other c).Legal w h d →
           (¬((b.drop p.other c).drop p d).Four w h p →
             Running w h p s R X mine low theirs ((b.drop p.other c).drop p d)) →
-          S ((b.drop p.other c).drop p d) →
+          (((b.drop p.other c).drop p d).Four w h p ∨ S ((b.drop p.other c).drop p d)) →
           ∃ d, (b.drop p.other c).Legal w h d ∧ (((b.drop p.other c).drop p d).Four w h p ∨
             Holds w h win p ((b.drop p.other c).drop p d)) := by
         intro d hd hr' hS'
         refine ⟨d, hd, ?_⟩
         by_cases k4 : ((b.drop p.other c).drop p d).Four w h p
         · exact .inl k4
-        · refine .inr (ih _ ?_ _ rfl (hr' k4) hS' k4)
+        · refine .inr (ih _ ?_ _ rfl (hr' k4) (hS'.resolve_left k4) k4)
           have := empties_drop (p := p.other) hc
           have := empties_drop (p := p) hd
           omega
@@ -429,10 +430,10 @@ theorem Running.holds {S : Board → Prop} (hp : Plan w h win p s R X Mid End mi
           exact hr.next x hx hl
       · rcases hr.next c hX hc with hlow | ⟨d, hcd, e⟩
         · obtain ⟨hd, hr'⟩ := hr.on_top hp hc hlow
-          exact ⟨hr.quiet hp hc (hp.mem _ hlow) h4 (hmid b c hS hX), .inr (go c hd hr' (hstay b c c hS hX hX))⟩
+          exact ⟨hr.quiet hp hc (hp.mem _ hlow) h4 (hmid b c hS hX), .inr (go c hd hr' (.inr (hstay b c c hS hX hX)))⟩
         · obtain ⟨hd, hr'⟩ := hr.across hp hc hcd e
           exact ⟨hr.quiet hp hc (by rw [e]; exact hp.cell hcd) h4 (hmid b c hS hX),
-            .inr (go d hd (fun _ => hr') (hstay b c d hS hX (hp.pair_out (hp.symm hcd))))⟩
+            .inr (go d hd (fun _ => hr') (.inr (hstay b c d hS hX (hp.pair_out (hp.symm hcd)))))⟩
 
 end
 
