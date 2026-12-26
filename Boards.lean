@@ -1,5 +1,6 @@
 import Boards.Small
 import Boards.Narrow
+import Boards.Heights
 import Boards.TwoRows
 import Boards.Endless
 import Boards.B6x5

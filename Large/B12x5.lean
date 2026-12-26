@@ -1,0 +1,54 @@
+import Large.B12x5.Part00
+import Large.B12x5.Part01
+import Large.B12x5.Part02
+import Large.B12x5.Part03
+import Large.B12x5.Part04
+import Large.B12x5.Part05
+import Large.B12x5.Part06
+import Large.B12x5.Part07
+import Large.B12x5.Part08
+import Large.B12x5.Part09
+import Large.B12x5.Part10
+import Large.B12x5.Part11
+import Large.B12x5.Part12
+import Large.B12x5.Part13
+import Large.B12x5.Part14
+import Large.B12x5.Part15
+import Large.B12x5.Part16
+import Large.B12x5.Part17
+import Large.B12x5.Part18
+import Large.B12x5.Part19
+import Large.B12x5.Part20
+import Large.B12x5.Part21
+import Large.B12x5.Part22
+import Large.B12x5.Part23
+import Large.B12x5.Part24
+import Large.B12x5.Part25
+import Large.B12x5.Part26
+import Large.B12x5.Part27
+import Large.B12x5.Part28
+import Large.B12x5.Part29
+import Large.B12x5.Part30
+import Large.B12x5.Part31
+import Large.B12x5.Part32
+import Large.B12x5.Part33
+import Large.B12x5.Part34
+import Large.B12x5.Part35
+import Large.B12x5.Part36
+import Large.B12x5.Part37
+import Large.B12x5.Part38
+import Large.B12x5.Part39
+import Large.B12x5.Part40
+import Large.B12x5.Part41
+import Large.B12x5.Part42
+import Large.B12x5.Part43
+import Large.B12x5.Part44
+import Large.B12x5.Part45
+import Large.B12x5.Part46
+import Large.B12x5.Part47
+
+namespace Connect4
+
+theorem board_12x5 : FirstWins 12 5 := by connect4_from table_12x5
+
+end Connect4

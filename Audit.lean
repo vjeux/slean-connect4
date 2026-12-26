@@ -19,6 +19,7 @@ open Connect4
 #print axioms not_firstWins_low
 #print axioms not_secondWins_low
 #print axioms not_firstWins_six_columns
+#print axioms not_secondWins_odd
 #print axioms board_6x1
 #print axioms board_6x2
 #print axioms board_6x3

@@ -3,7 +3,7 @@
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
 like every board with up to five columns, every board with two rows, and boards that never end. Every board size in the
-published tables has a proof here, and so do five larger ones: 7×12, 8×10, 8×11, 9×8 and 10×7.
+published tables has a proof here, and so do seven larger ones: 7×12, 8×10, 8×11, 9×8, 9×9, 10×7 and 12×5.
 
 ![Who wins on each board size, from 4 to 12 columns and 4 to 12 rows](assets/boards.png)
 
@@ -52,7 +52,7 @@ theorem two_rows (w : Nat) : (w ≤ 16 ∧ Draw w 2) ∨ (17 ≤ w ∧ SecondWin
 ```
 
 **With three rows** only one player can possibly win: the second one if the number of columns is even, and the
-first one if it's odd. Up to 11 columns it's a draw.
+first one if it's odd. Up to 12 columns it's a draw.
 
 ```lean
 theorem not_firstWins_low {w h : Nat} (h3 : h ≤ 3) (he : w * h % 2 = 0) : ¬FirstWins w h
@@ -76,6 +76,14 @@ short and needs no table.
 theorem not_firstWins_six_columns {h : Nat} (he : h % 2 = 0) : ¬FirstWins 6 h
 ```
 
+**With six or seven columns and an odd number of rows** the second player can't win, however high the board is. For
+each of the two widths, one strategy covers 5, 7, 9 rows and so on: it says what to do in the lowest five rows, and above
+them the answer goes on top.
+
+```lean
+theorem not_secondWins_odd {w h : Nat} (hw : w = 6 ∨ w = 7) (ho : h % 2 = 1) : ¬SecondWins w h
+```
+
 **Which of the three it is on other boards,** as far as it's proved here (`1` the first player wins, `2` the
 second player wins, `=` a draw):
 
@@ -83,13 +91,13 @@ second player wins, `=` a draw):
 |---|---|---|---|---|---|---|---|---|---|---|
 | **1** | = | = | = | = | = | = | = | = | = | = |
 | **2** | = | = | = | = | = | = | = | = | = | 2 |
-| **3** | = | = | = | = | = | = | = * | | | |
+| **3** | = | = | = | = | = | = | = * | = * | | |
 | **4** | = | 2 | = | 2 | 2 | 2 * | 2 * | 2 * | | |
-| **5** | = | = | = | 1 | 1 * | 1 * | 1 * | | | |
+| **5** | = | = | = | 1 | 1 * | 1 * | 1 * | 1 * | | |
 | **6** | = | 2 | **1** | 2 * | 2 * | 1 * | | | | |
 | **7** | = | 1 | = * | 1 * | 1 * | 1 * | | | | |
 | **8** | = | 2 | 1 * | 2 * | 1 * | | | | | |
-| **9** | = | 1 | = * | 1 * | | | | | | |
+| **9** | = | 1 | = * | 1 * | 1 * | | | | | |
 | **10** | = | 2 | 1 * | 2 * | | | | | | |
 | **11** | = | 1 | | 1 * | | | | | | |
 | **12** | = | 2 | 1 * | | | | | | | |
@@ -101,8 +109,8 @@ An empty cell isn't proved here. The boards with a `*` take longer, so `lake bui
 
 [John Tromp](https://tromp.github.io/c4/c4.html) and
 [Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many
-boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Five boards here are
-larger than those in the tables: 7×12, 8×10, 8×11, 9×8 and 10×7. All together it looks like this:
+boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Seven boards here are
+larger than those in the tables: 7×12, 8×10, 8×11, 9×8, 9×9, 10×7 and 12×5. All together it looks like this:
 
 - **Up to five columns: a draw.** That's proved, see above.
 - **One row: a draw.** That's proved, too.
@@ -118,7 +126,8 @@ larger than those in the tables: 7×12, 8×10, 8×11, 9×8 and 10×7. All togeth
   [wugang6812](https://github.com/wugang6812/six-column-connect-four) has proved all this for every height.
 - **Seven columns:** the first player wins with 6, 8, 10 and 12 rows, and it's a draw with 4, 5, 7 and 9 rows.
   [wugang6812](https://github.com/wugang6812/seven-column-connect-four) has proved that the first player wins with every
-  even number of rows from 6 on.
+  even number of rows from 6 on. With an odd number of rows the second player can't win, see above. Whether it's a draw
+  or the first player wins there is open from 11 rows on.
 - **Eight columns or more, four rows or more: somebody always wins.** It's the second player if the number of
   rows is even, and the first player if it's odd. There are two known exceptions: the first player also wins with ten
   columns and six rows, and with nine columns and eight rows.
