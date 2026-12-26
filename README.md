@@ -4,6 +4,8 @@ The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who 
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
 like every board with up to five columns, every board with two rows, and boards that never end.
 
+![Who wins on each board size, from 4 to 12 columns and 4 to 12 rows](assets/boards.png)
+
 ```lean
 /-- The board you can buy, seven columns and six rows: the first player wins. -/
 theorem board_7x6 : FirstWins 7 6
