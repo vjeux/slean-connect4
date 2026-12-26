@@ -7,6 +7,9 @@ import Boards.B6x6
 import Boards.B6x7
 import Boards.B6x8
 import Boards.B6x9
+import Boards.B6x10
+import Boards.B6x11
+import Boards.B6x12
 import Boards.B7x4
 import Boards.B7x5
 import Boards.B7x6

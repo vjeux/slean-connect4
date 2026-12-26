@@ -105,11 +105,11 @@ noncomputable def late (h mine low d i : Nat) : Bool :=
     (under h (Nat.add i (Nat.mul 2 d)) |. under h (Nat.add i (Nat.mul 3 d)))
   four h (mine |. ((low &. below) <<. 1))
 
-/-- Are all these lines late, at most `n`? `s` has their first cells. -/
-noncomputable def allLate (h mine low d n : Nat) : Nat → Bool :=
+/-- Does `f` hold for each bit of `s`, at most `n`? -/
+noncomputable def every (f : Nat → Bool) (n : Nat) : Nat → Bool :=
   Nat.rec (motive := fun _ => Nat → Bool) (fun s => Nat.beq s 0)
     (fun _ more s => pick (Nat.beq s 0) true <|
-      both (late h mine low d (Nat.log2 s)) (more (s ^. Nat.pow 2 (Nat.log2 s)))) n
+      both (f (Nat.log2 s)) (more (s ^. Nat.pow 2 (Nat.log2 s)))) n
 
 /-- Does the plan with the pairs in `q` work, with the opponent to move? The opponent gets the cells `low` for sure
 and one cell of each pair, so a line has to contain a whole pair, or it has to be late. `p` gets the cells above `low` and
@@ -126,9 +126,9 @@ noncomputable def plan (w h : Nat) (win : Bool) (mine opp next q : Nat) : Bool :
   both (Nat.beq (low |. top) top) <|
   both (Nat.beq (low &. (low <<. 1)) 0) <|
   both (Bool.not (hit 1 theirs)) <|
-  both (blocked h next (Nat.add h 1) (allLate h mine low (Nat.add h 1) 64) (Nat.succ w) q (linesIn (Nat.add h 1) theirs)) <|
-  both (blocked h next (Nat.add h 2) (allLate h mine low (Nat.add h 2) 64) (Nat.succ w) q (linesIn (Nat.add h 2) theirs)) <|
-  both (blocked h next h (allLate h mine low h 64) (Nat.succ w) q (linesIn h theirs)) <|
+  both (blocked h next (Nat.add h 1) (every (late h mine low (Nat.add h 1)) 64) (Nat.succ w) q (linesIn (Nat.add h 1) theirs)) <|
+  both (blocked h next (Nat.add h 2) (every (late h mine low (Nat.add h 2)) 64) (Nat.succ w) q (linesIn (Nat.add h 2) theirs)) <|
+  both (blocked h next h (every (late h mine low h) 64) (Nat.succ w) q (linesIn h theirs)) <|
   pick win (pick (four h ours) true <| both (some? q) <|
     both (four h (ours |. landing h next (Nat.mod q 32)))
       (four h (ours |. landing h next (Nat.mod (Nat.div q 32) 32)))) true
@@ -142,6 +142,79 @@ noncomputable def safe (w h : Nat) (mine next q : Nat) : Bool :=
   both (blocked h next (Nat.add h 1) (fun s => Nat.beq s 0) (Nat.succ w) q (linesIn (Nat.add h 1) theirs)) <|
   both (blocked h next (Nat.add h 2) (fun s => Nat.beq s 0) (Nat.succ w) q (linesIn (Nat.add h 2) theirs))
     (blocked h next h (fun s => Nat.beq s 0) (Nat.succ w) q (linesIn h theirs))
+
+/-! ### Two columns that switch
+
+In two columns with an odd number of empty cells, `i` and `j`, every disc is answered on top until the opponent fills
+one of them. That disc is answered in the other column, and from then on the opponent gets the other cells there.
+[Connect4/Switch.lean](Switch.lean) has the details. The columns are the first pair in `q`. -/
+
+/-- Every second one of `n` cells, down from the highest. -/
+noncomputable def odds (n : Nat) : Nat :=
+  Nat.rec (motive := fun _ => Nat) 0 (fun n x => (Nat.sub (Nat.pow 2 (Nat.succ n)) 1) ^. x) n
+
+/-- The empty cells of a column that the opponent gets if there's no switch in it. -/
+noncomputable def firsts (h next c : Nat) : Nat :=
+  let e := column h h c
+  (e ^. (e &. under h (Nat.log2 (landing h next c)))) &. (odds h <<. Nat.mul c (Nat.add h 1))
+
+/-- The other empty cells. -/
+noncomputable def seconds (h next c : Nat) : Nat :=
+  let e := column h h c
+  let f := e ^. (e &. under h (Nat.log2 (landing h next c)))
+  f ^. (f &. (odds h <<. Nat.mul c (Nat.add h 1)))
+
+/-- `x` if `c`, else nothing. -/
+noncomputable def cellsIf (c : Bool) (x : Nat) : Nat := Bool.rec 0 x c
+
+/-- A line of the opponent starts at bit `i`, in the direction `d`. It does no harm if it has cells of `si` and of
+`sj`, because there's a switch in only one of the two columns. Or if `p` has a line before it's complete. -/
+noncomputable def lateSwitch (h mine low fi si fj sj d i : Nat) : Bool :=
+  let line := (Nat.pow 2 i |. Nat.pow 2 (Nat.add i d)) |.
+    (Nat.pow 2 (Nat.add i (Nat.mul 2 d)) |. Nat.pow 2 (Nat.add i (Nat.mul 3 d)))
+  let below := (under h i |. under h (Nat.add i d)) |.
+    (under h (Nat.add i (Nat.mul 2 d)) |. under h (Nat.add i (Nat.mul 3 d)))
+  let ti := some? (line &. si)
+  let tj := some? (line &. sj)
+  pick (both ti tj) true <|
+    four h (((mine |. (((low |. (cellsIf (Bool.not ti) fi |. cellsIf (Bool.not tj) fj)) &. below) <<. 1)) |.
+      cellsIf tj si) |. cellsIf ti sj)
+
+/-- Does `p` have a line at the end, wherever the switch is in the column with the cells `f` and `s`? -/
+noncomputable def lineAnyway (h ours f s other : Nat) : Bool :=
+  every (fun k => four h ((ours |. other) |. ((s &. under h k) |. (f ^. (f &. under h k))))) h f
+
+/-- Does a plan with a switch work? -/
+noncomputable def switches (w h : Nat) (win : Bool) (mine opp next q : Nat) : Bool :=
+  both (some? q) <|
+  withPairs h next (Nat.succ w) q 0 fun cells =>
+  let i := Nat.mod q 32
+  let j := Nat.mod (Nat.div q 32) 32
+  let q' := Nat.div q 1024
+  let fi := firsts h next i
+  let si := seconds h next i
+  let fj := firsts h next j
+  let sj := seconds h next j
+  let go := rows h (Nat.sub h 2) w
+  let go := go ^. (go &. (winning h mine >>. 1))
+  let start := after next cells &. rows h h w
+  let start := start ^. (start &. (column h h i |. column h h j))
+  let low := lowers go (Nat.div (Nat.sub h 1) 2) start
+  let top := rows h (Nat.sub h 1) w
+  let theirs := ((opp |. cells) |. low) |. (fi |. fj)
+  let all := theirs |. (si |. sj)
+  let ours := mine |. (low <<. 1)
+  both (some? (landing h next i &. fi)) <|
+  both (some? (landing h next j &. fj)) <|
+  both (Nat.beq (low |. top) top) <|
+  both (Nat.beq (low &. (low <<. 1)) 0) <|
+  both (Bool.not (hit 1 theirs)) <|
+  both (blocked h next (Nat.add h 1) (every (lateSwitch h mine low fi si fj sj (Nat.add h 1)) 64) w q'
+    (linesIn (Nat.add h 1) all)) <|
+  both (blocked h next (Nat.add h 2) (every (lateSwitch h mine low fi si fj sj (Nat.add h 2)) 64) w q'
+    (linesIn (Nat.add h 2) all)) <|
+  both (blocked h next h (every (lateSwitch h mine low fi si fj sj h) 64) w q' (linesIn h all)) <|
+  pick win (pick (four h ours) true <| both (lineAnyway h ours fi si sj) (lineAnyway h ours fj sj si)) true
 
 /-! ## Tables -/
 
@@ -192,7 +265,9 @@ noncomputable def replyOK (w h : Nat) (win : Bool) (t : Table) (mine opp next q 
        both (some? m) (t.find n (Nat.add mm mn) mm (mirror h w opp) mn))
       (fun k _ => Nat.rec (motive := fun _ => Bool)
         (both (some? m) (plan w h win mine' opp next' (Nat.div q 256)))
-        (fun _ _ => both (some? m) (both (Bool.not win) (safe w h mine' next' (Nat.div q 256)))) k) k)
+        (fun k _ => Nat.rec (motive := fun _ => Bool)
+          (both (some? m) (both (Bool.not win) (safe w h mine' next' (Nat.div q 256))))
+          (fun _ _ => both (some? m) (switches w h win mine' opp next' (Nat.div q 256))) k) k) k)
     (Nat.mod (Nat.div q 32) 8)
 
 /-- Does `f` hold for each column? -/

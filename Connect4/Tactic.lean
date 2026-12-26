@@ -4,6 +4,7 @@ import Connect4.TallChecker
 import Connect4.Wide
 import Search.Tall
 import Search.Window
+import Search.Terms
 
 /-!
 # `by connect4`
@@ -17,55 +18,6 @@ checker is a proof by `rfl`. So nothing that the tactic does has to be right.
 namespace Connect4
 
 open Lean Elab Tactic Meta Search
-
-/-- The entries from `lo` to `hi` as a search tree in Lean's own terms, ready for the kernel. -/
-partial def tableExpr (es : Array (Nat × Nat)) (lo hi : Nat) : Expr :=
-  if hi - lo ≤ 1 then
-    .app (.const ``Table.entry []) (mkRawNatLit es[lo]!.2)
-  else
-    let mid := (lo + hi) / 2
-    mkApp3 (.const ``Table.split []) (tableExpr es lo mid) (mkRawNatLit es[mid - 1]!.1)
-      (tableExpr es mid hi)
-
-/-- The kernel checks a large table in parts of at most this many entries. It remembers a lot while it
-checks a theorem, and forgets it afterwards. -/
-def partSize : Nat := 2048
-
-/-- Define a table, with a constant for each part. -/
-partial def defineTable (name : Name) (es : Array (Nat × Nat)) (lo hi : Nat) : CoreM Expr := do
-  if hi - lo ≤ partSize then
-    let name := name.num lo
-    addDecl <| .defnDecl {
-      name, levelParams := [], type := .const ``Table [], value := tableExpr es lo hi
-      hints := .opaque, safety := .safe }
-    return .const name []
-  else
-    let mid := (lo + hi) / 2
-    return mkApp3 (.const ``Table.split []) (← defineTable name es lo mid)
-      (mkRawNatLit es[mid - 1]!.1) (← defineTable name es mid hi)
-
-/-- A theorem that the kernel proves by computing. -/
-def addCheck (name : Name) (check : Expr) : CoreM Expr := do
-  -- the kernel gets as much time as it needs
-  withOptions (maxHeartbeats.set · 0) <| addDecl <| .thmDecl {
-    name, levelParams := [], type := mkApp3 (.const ``Eq [1]) (.const ``Bool []) check (toExpr true)
-    value := mkApp2 (.const ``Eq.refl [1]) (.const ``Bool []) (toExpr true) }
-  return .const name []
-
-/-- Prove that `f` holds for all entries of the table, part by part. The result is the table as
-`defineTable` made it, and the proof. -/
-partial def checkTable (name : Name) (f : Expr) (es : Array (Nat × Nat)) (lo hi : Nat) :
-    CoreM (Expr × Expr) := do
-  if hi - lo ≤ partSize then
-    let part := .const (name.num lo) []
-    return (part, ← addCheck ((name.num lo).str "ok") (mkApp2 (.const ``Table.all []) f part))
-  else
-    let mid := (lo + hi) / 2
-    let (l, hl) ← checkTable name f es lo mid
-    let (r, hr) ← checkTable name f es mid hi
-    let key := mkRawNatLit es[mid - 1]!.1
-    return (mkApp3 (.const ``Table.split []) l key r,
-      mkAppN (.const ``Table.all_split []) #[f, l, r, key, hl, hr])
 
 /-- What a strategy is for: for a win or only for not losing, on a board with `h` rows or, if `up` is true,
 with `h`, `h + 2`, `h + 4` and so on. -/
@@ -83,7 +35,7 @@ def Goal.getStrategy (g : Goal) (file : Option String) : MetaM String := do
     return ← IO.FS.readFile (dir / file)
   if g.h == 0 || g.up && g.h == 1 || g.w * (g.h + if g.up then 4 else 1) > (if g.up then 65 else 62) then
     throwError "this board is too large or too small for the search"
-  let s := if g.up then Size.tall g.w g.h else Size.of g.w g.h
+  let s := if g.up then Size.tall g.w g.h else Size.of UInt64 g.w g.h
   let mut tt := emptyTable 4000000
   let starts := if g.first then (List.range ((g.w + 1) / 2)).map fun i => some ((g.w - 1) / 2 - i)
     else [none]
@@ -100,12 +52,9 @@ def Goal.getStrategy (g : Goal) (file : Option String) : MetaM String := do
 /-- Turn a strategy into a table and check it. `n` is the number of bits of a position, `start` says what the
 table has to begin with, and `good` what has to hold for each entry. The result is the table and the proofs of
 the two. -/
-def proveTable (base : Name) (n : Nat) (entries : Array Entry) (replies : Array Nat) (start good : Expr → Expr) :
+def proveTable (base : Name) (n : Nat) (entries : Array (Nat × Nat × Nat)) (replies : Array Nat) (start good : Expr → Expr) :
     MetaM (Expr × Expr × Expr) := do
-  let es := entries.zipWith (bs := replies) fun e r =>
-    (e.mine.toNat + e.next.toNat,
-      e.mine.toNat + e.opp.toNat <<< n + e.next.toNat <<< (2 * n) + r <<< (3 * n))
-  let es := es.qsort (·.1 < ·.1)
+  let es := sortedEntries n entries replies
   let name ← mkAuxDeclName base
   addDecl <| .defnDecl {
     name, levelParams := [], type := .const ``Table [], value := ← defineTable name es 0 es.size
@@ -120,7 +69,8 @@ it has the start of the game, and a proof that all its entries are good. After t
 of a reply. -/
 def Goal.prove (g : Goal) (file : Option String) : MetaM (Expr × Expr × Expr × Expr × Expr) := do
   let text ← g.getStrategy file
-  let r := if g.up then readTall g.w g.h g.first text else read g.w g.h g.win g.first text
+  let r := if g.up then (readTall g.w g.h g.first text).map fun (es, rs, c) => (numbers es, rs, c)
+    else readAny g.w g.h g.win g.first text
   let (es, replies, column) ← match r with
     | .ok r => pure r
     | .error e => throwError "this is no strategy: {e}"
@@ -128,7 +78,7 @@ def Goal.prove (g : Goal) (file : Option String) : MetaM (Expr × Expr × Expr �
   let w := mkRawNatLit g.w
   let h := mkRawNatLit g.h
   let H := mkRawNatLit (g.h + 3)
-  let bits := mkRawNatLit (replyBits (.of g.w g.h))
+  let bits := mkRawNatLit (replyBits g.w)
   let start := fun table => match g.up, g.first with
     | true, true => mkAppN (.const ``Table.firstTall []) #[w, h, H, column, table]
     | true, false => mkAppN (.const ``Table.secondTall []) #[w, H, table]
@@ -161,9 +111,9 @@ def proveFight (m : Nat) (x : Option Nat) (c : Nat) (discs : Expr) (file : Optio
     | .error e => throwError "this is no strategy: {e}"
   let w := mkRawNatLit (m + 3)
   let h := mkRawNatLit 2
-  return (w, mkRawNatLit (replyBits s), ← proveTable `fight ((m + 3) * 3) es replies
+  return (w, mkRawNatLit (replyBits (m + 3)), ← proveTable `fight ((m + 3) * 3) (numbers es) replies
     (fun table => mkAppN (.const ``Table.position []) #[w, h, discs, table])
-    (fun table => mkAppN (.const ``Table.good []) #[w, h, toExpr true, mkRawNatLit (replyBits s), table]))
+    (fun table => mkAppN (.const ``Table.good []) #[w, h, toExpr true, mkRawNatLit (replyBits (m + 3)), table]))
 
 /-- `by connect4` proves who wins on a board of a given size. `by connect4 "file"` takes the strategy from
 a file; for a draw there are two strategies and two files. -/

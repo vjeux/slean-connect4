@@ -16,3 +16,4 @@ import Connect4.Column
 import Connect4.Paving
 import Connect4.Kind
 import Connect4.Tactic
+import Connect4.SixColumns

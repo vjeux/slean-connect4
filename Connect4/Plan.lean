@@ -142,9 +142,12 @@ theorem not_has_both {b : Board} {p : Player} {c r : Nat} (h₁ : b.Has p c r) :
 
 /-- A plan that starts on the board `s`. The opponent will drop discs into the cells `low`, and `p` gets the cell
 above each. The columns `c` and `d` are in a pair if `R c d`: the first disc in one of them is answered in the
-other. -/
-structure Plan (w h : Nat) (win : Bool) (p : Player) (s : Board) (R : Nat → Nat → Prop)
-    (mine low theirs : Nat) : Prop where
+other. The columns in `X` follow a rule of their own: `Mid` holds after each move of the opponent there, and `End`
+when the board is full (see `Connect4/Switch.lean`). -/
+structure Plan (w h : Nat) (win : Bool) (p : Player) (s : Board) (R : Nat → Nat → Prop) (X : Nat → Prop)
+    (Mid End : Board → Prop) (mine low theirs : Nat) : Prop where
+  out : ∀ c r, r ≤ h → low.testBit (bit h c r) = true → ¬X c
+  pair_out : ∀ {c d}, R c d → ¬X c
   symm : ∀ {c d}, R c d → R d c
   unique : ∀ {c d d'}, R c d → R c d' → d = d'
   irrefl : ∀ {c}, ¬R c c
@@ -162,15 +165,15 @@ structure Plan (w h : Nat) (win : Bool) (p : Player) (s : Board) (R : Nat → Na
     (∀ c d, R c d → b.Has p.other c (s c).length → ¬b.Has p.other d (s d).length) →
     (∀ c r, r ≤ h → mine.testBit (bit h c r) = true → b.Has p c r) →
     (∀ c r r', low.testBit (bit h c r) = true → r < r' → b.Has p.other c r' → b.Has p c (r + 1)) →
-    ¬b.Four w h p → ¬b.Four w h p.other
+    ¬b.Four w h p → Mid b → ¬b.Four w h p.other
   /-- What `p` gets has a line, if we need one. -/
-  line : win = true → ∀ b : Board, Fits w h b →
+  line : win = true → ∀ b : Board, Fits w h b → End b →
     (∀ c r, r ≤ h → mine.testBit (bit h c r) = true → b.Has p c r) →
     (∀ c r, r ≤ h → low.testBit (bit h c r) = true → b.Has p c (r + 1)) →
     (∀ c d, R c d → b.Has p c (s c).length ∨ b.Has p d (s d).length) → b.Four w h p
 
 /-- What holds before each move of the opponent. -/
-structure Running (w h : Nat) (p : Player) (s : Board) (R : Nat → Nat → Prop) (mine low theirs : Nat)
+structure Running (w h : Nat) (p : Player) (s : Board) (R : Nat → Nat → Prop) (X : Nat → Prop) (mine low theirs : Nat)
     (b : Board) : Prop where
   fits : Fits w h b
   mine : ∀ c r, r ≤ h → mine.testBit (bit h c r) = true → b.Has p c r
@@ -179,7 +182,7 @@ structure Running (w h : Nat) (p : Player) (s : Board) (R : Nat → Nat → Prop
   pairs : ∀ c d, R c d → (b c = s c ∧ b d = s d) ∨
     (b.Has p c (s c).length ∧ b.Has p.other d (s d).length) ∨
     (b.Has p.other c (s c).length ∧ b.Has p d (s d).length)
-  next : ∀ c, b.Legal w h c → low.testBit (bit h c (b c).length) = true ∨ ∃ d, R c d ∧ b c = s c
+  next : ∀ c, ¬X c → b.Legal w h c → low.testBit (bit h c (b c).length) = true ∨ ∃ d, R c d ∧ b c = s c
 
 /-- A disc of one player gives no line to the other one. -/
 theorem not_four_drop {w h : Nat} {p q : Player} {b : Board} {d : Nat} (hpq : p ≠ q) (h4 : ¬b.Four w h p) :
@@ -196,15 +199,17 @@ theorem not_has_top {b : Board} {q : Player} {c : Nat} : ¬b.Has q c (b c).lengt
 
 section
 
-variable {w h : Nat} {win : Bool} {p : Player} {s b : Board} {R : Nat → Nat → Prop} {mine low theirs c d : Nat}
+variable {w h : Nat} {win : Bool} {p : Player} {s b : Board} {R : Nat → Nat → Prop}
+  {X : Nat → Prop} {Mid End : Board → Prop} {mine low theirs c d : Nat}
 
 /-- The opponent's disc in column `c` doesn't complete a line. -/
-theorem Running.quiet (hp : Plan w h win p s R mine low theirs) (hr : Running w h p s R mine low theirs b)
-    (hc : b.Legal w h c) (ht : theirs.testBit (bit h c (b c).length) = true) (h4 : ¬b.Four w h p) :
+theorem Running.quiet (hp : Plan w h win p s R X Mid End mine low theirs) (hr : Running w h p s R X mine low theirs b)
+    (hc : b.Legal w h c) (ht : theirs.testBit (bit h c (b c).length) = true) (h4 : ¬b.Four w h p)
+    (hmid : Mid (b.drop p.other c)) :
     ¬(b.drop p.other c).Four w h p.other := by
   refine hp.safe _ (hr.fits.drop hc) (fun x r hh => ?_) (fun x y hxy h1 h2 => ?_)
     (fun x r hle hi => has_drop.2 (.inl (hr.mine x r hle hi))) (fun x r r' hi hlt hh => ?_)
-    (not_four_drop p.ne_other h4)
+    (not_four_drop p.ne_other h4) hmid
   · rcases has_drop.1 hh with hh | ⟨_, rfl, rfl⟩
     · exact hr.theirs _ _ hh
     · exact ht
@@ -227,10 +232,10 @@ theorem Running.quiet (hp : Plan w h win p s R mine low theirs) (hr : Running w 
     exact has_drop.2 (.inl ((hr.above x r (by omega) hi).resolve_right (by omega)))
 
 /-- A round of answering on top. -/
-theorem Running.on_top (hp : Plan w h win p s R mine low theirs) (hr : Running w h p s R mine low theirs b)
+theorem Running.on_top (hp : Plan w h win p s R X Mid End mine low theirs) (hr : Running w h p s R X mine low theirs b)
     (hc : b.Legal w h c) (hlow : low.testBit (bit h c (b c).length) = true) :
     (b.drop p.other c).Legal w h c ∧ (¬((b.drop p.other c).drop p c).Four w h p →
-      Running w h p s R mine low theirs ((b.drop p.other c).drop p c)) := by
+      Running w h p s R X mine low theirs ((b.drop p.other c).drop p c)) := by
   have hroom := (hp.room c _ (hr.fits.height c) hlow).2
   have hd : (b.drop p.other c).Legal w h c := ⟨hc.1, by rw [length_drop_same]; exact hroom⟩
   have hfits := (hr.fits.drop (p := p.other) hc).drop (p := p) hd
@@ -240,7 +245,7 @@ theorem Running.on_top (hp : Plan w h win p s R mine low theirs) (hr : Running w
   have hne : ∀ x, x ≠ c → ((b.drop p.other c).drop p c) x = b x := fun x e => by
     rw [Board.drop_ne _ _ e, Board.drop_ne _ _ e]
   refine ⟨hd, fun h4 => ⟨hfits, hmine, fun x r hh => ?_, fun x r hr' hi => ?_, fun x y hxy => ?_,
-    fun x hx => ?_⟩⟩
+    fun x hX hx => ?_⟩⟩
   · rcases has_theirs.1 hh with hh | ⟨rfl, rfl⟩
     · exact hr.theirs _ _ hh
     · exact hp.mem _ hlow
@@ -274,12 +279,12 @@ theorem Running.on_top (hp : Plan w h win p s R mine low theirs) (hr : Running w
         exact has_mine.2 (.inr ⟨rfl, (length_drop_same _ _ _).symm⟩)
       · exact .inl hw
     · rw [hne x e]
-      exact hr.next x ⟨hx.1, by have := hx.2; rwa [hne x e] at this⟩
+      exact hr.next x hX ⟨hx.1, by have := hx.2; rwa [hne x e] at this⟩
 
 /-- A round in a pair of columns: the opponent goes first in `c`, and `p` answers in `d`. -/
-theorem Running.across (hp : Plan w h win p s R mine low theirs) (hr : Running w h p s R mine low theirs b)
+theorem Running.across (hp : Plan w h win p s R X Mid End mine low theirs) (hr : Running w h p s R X mine low theirs b)
     (hc : b.Legal w h c) (hcd : R c d) (hbc : b c = s c) :
-    (b.drop p.other c).Legal w h d ∧ Running w h p s R mine low theirs ((b.drop p.other c).drop p d) := by
+    (b.drop p.other c).Legal w h d ∧ Running w h p s R X mine low theirs ((b.drop p.other c).drop p d) := by
   have hbd : b d = s d := by
     rcases hr.pairs c d hcd with ⟨_, e⟩ | ⟨k, _⟩ | ⟨k, _⟩
     · exact e
@@ -302,7 +307,7 @@ theorem Running.across (hp : Plan w h win p s R mine low theirs) (hr : Running w
   have kd : ((b.drop p.other c).drop p d).Has p d (s d).length :=
     has_mine.2 (.inr ⟨rfl, by rw [ed, hbd]⟩)
   refine ⟨hd, (hr.fits.drop hc).drop hd, fun x r hr' hi => has_mine.2 (.inl (hr.mine x r hr' hi)),
-    fun x r hh => ?_, fun x r hr' hi => ?_, fun x y hxy => ?_, fun x hx => ?_⟩
+    fun x r hh => ?_, fun x r hr' hi => ?_, fun x y hxy => ?_, fun x hX hx => ?_⟩
   · rcases has_theirs.1 hh with hh | ⟨rfl, rfl⟩
     · exact hr.theirs _ _ hh
     · rw [hbc]; exact hp.cell hcd
@@ -348,16 +353,22 @@ theorem Running.across (hp : Plan w h win p s R mine low theirs) (hr : Running w
         rw [ld] at hlt ⊢
         exact .inl (hp.second (hp.symm hcd) hlt)
       · rw [lx x e e']
-        exact hr.next x ⟨hx.1, by have := hx.2; rwa [lx x e e'] at this⟩
+        exact hr.next x hX ⟨hx.1, by have := hx.2; rwa [lx x e e'] at this⟩
 
-/-- **A plan reaches the goal.** -/
-theorem Running.holds (hp : Plan w h win p s R mine low theirs) : ∀ (n : Nat) (b : Board),
-    empties h b w = n → Running w h p s R mine low theirs b → ¬b.Four w h p →
+/-- **A plan reaches the goal.** `S` is what holds before each move of the opponent for the columns in `X`. -/
+theorem Running.holds {S : Board → Prop} (hp : Plan w h win p s R X Mid End mine low theirs)
+    (hend : ∀ b, S b → (∀ c, c < w → h ≤ (b c).length) → End b)
+    (hmid : ∀ b c, S b → ¬X c → Mid (b.drop p.other c))
+    (hstay : ∀ b c d, S b → ¬X c → ¬X d → S ((b.drop p.other c).drop p d))
+    (hmove : ∀ b c, S b → Running w h p s R X mine low theirs b → b.Legal w h c → X c →
+      theirs.testBit (bit h c (b c).length) = true ∧ Mid (b.drop p.other c) ∧
+        ∃ d, X d ∧ (b.drop p.other c).Legal w h d ∧ S ((b.drop p.other c).drop p d)) :
+    ∀ (n : Nat) (b : Board), empties h b w = n → Running w h p s R X mine low theirs b → S b → ¬b.Four w h p →
     Holds w h win p b := by
   intro n
   induction n using Nat.strongRecOn with
   | ind n ih =>
-    intro b hn hr h4
+    intro b hn hr hS h4
     apply Holds.step
     · -- as long as `p` hasn't won, there's a column that isn't full
       intro hwin
@@ -365,7 +376,7 @@ theorem Running.holds (hp : Plan w h win p s R mine low theirs) : ∀ (n : Nat) 
       intro hno
       have full : ∀ c, c < w → h ≤ (b c).length :=
         fun c hc => Nat.le_of_not_lt fun hlt => hno ⟨c, hc, hlt⟩
-      refine h4 (hp.line hwin b hr.fits hr.mine (fun c r hle hi => ?_) fun c d hcd => ?_)
+      refine h4 (hp.line hwin b hr.fits (hend b hS full) hr.mine (fun c r hle hi => ?_) fun c d hcd => ?_)
       · have k := hp.room c r hle hi
         have := full c k.1
         exact (hr.above c r hle hi).resolve_right (by omega)
@@ -379,22 +390,49 @@ theorem Running.holds (hp : Plan w h win p s R mine low theirs) : ∀ (n : Nat) 
     · intro c hc
       have go : ∀ d, (b.drop p.other c).Legal w h d →
           (¬((b.drop p.other c).drop p d).Four w h p →
-            Running w h p s R mine low theirs ((b.drop p.other c).drop p d)) →
+            Running w h p s R X mine low theirs ((b.drop p.other c).drop p d)) →
+          S ((b.drop p.other c).drop p d) →
           ∃ d, (b.drop p.other c).Legal w h d ∧ (((b.drop p.other c).drop p d).Four w h p ∨
             Holds w h win p ((b.drop p.other c).drop p d)) := by
-        intro d hd hr'
+        intro d hd hr' hS'
         refine ⟨d, hd, ?_⟩
         by_cases k4 : ((b.drop p.other c).drop p d).Four w h p
         · exact .inl k4
-        · refine .inr (ih _ ?_ _ rfl (hr' k4) k4)
+        · refine .inr (ih _ ?_ _ rfl (hr' k4) hS' k4)
           have := empties_drop (p := p.other) hc
           have := empties_drop (p := p) hd
           omega
-      rcases hr.next c hc with hlow | ⟨d, hcd, e⟩
-      · obtain ⟨hd, hr'⟩ := hr.on_top hp hc hlow
-        exact ⟨hr.quiet hp hc (hp.mem _ hlow) h4, .inr (go c hd hr')⟩
-      · obtain ⟨hd, hr'⟩ := hr.across hp hc hcd e
-        exact ⟨hr.quiet hp hc (by rw [e]; exact hp.cell hcd) h4, .inr (go d hd fun _ => hr')⟩
+      by_cases hX : X c
+      · obtain ⟨ht, hm, d, hXd, hd, hS'⟩ := hmove b c hS hr hc hX
+        refine ⟨hr.quiet hp hc ht h4 hm, .inr (go d hd (fun _ => ?_) hS')⟩
+        -- the other columns don't change
+        have ho : ∀ x, ¬X x → ((b.drop p.other c).drop p d) x = b x := fun x hx => by
+          have h1 : x ≠ d := fun e => hx (by rw [e]; exact hXd)
+          have h2 : x ≠ c := fun e => hx (by rw [e]; exact hX)
+          rw [Board.drop_ne _ _ h1, Board.drop_ne _ _ h2]
+        have hh : ∀ x q r, ¬X x → (((b.drop p.other c).drop p d).Has q x r ↔ b.Has q x r) := fun x q r hx => by
+          unfold Board.Has; rw [ho x hx]
+        refine ⟨(hr.fits.drop hc).drop hd, fun x r hr' hi => has_mine.2 (.inl (hr.mine x r hr' hi)),
+          fun x r hx => ?_, fun x r hr' hi => ?_, fun x y hxy => ?_, fun x hx hl => ?_⟩
+        · rcases has_theirs.1 hx with hx | ⟨rfl, rfl⟩
+          · exact hr.theirs _ _ hx
+          · exact ht
+        · have k := hp.out x r hr' hi
+          rw [hh _ _ _ k, ho _ k]
+          exact hr.above x r hr' hi
+        · have k := hp.pair_out hxy
+          have k' := hp.pair_out (hp.symm hxy)
+          rw [hh _ _ _ k, hh _ _ _ k, hh _ _ _ k', hh _ _ _ k', ho _ k, ho _ k']
+          exact hr.pairs x y hxy
+        · unfold Board.Legal at hl
+          rw [ho _ hx] at hl ⊢
+          exact hr.next x hx hl
+      · rcases hr.next c hX hc with hlow | ⟨d, hcd, e⟩
+        · obtain ⟨hd, hr'⟩ := hr.on_top hp hc hlow
+          exact ⟨hr.quiet hp hc (hp.mem _ hlow) h4 (hmid b c hS hX), .inr (go c hd hr' (hstay b c c hS hX hX))⟩
+        · obtain ⟨hd, hr'⟩ := hr.across hp hc hcd e
+          exact ⟨hr.quiet hp hc (by rw [e]; exact hp.cell hcd) h4 (hmid b c hS hX),
+            .inr (go d hd (fun _ => hr') (hstay b c d hS hX (hp.pair_out (hp.symm hcd))))⟩
 
 end
 

@@ -10,7 +10,7 @@ with two rows.
 namespace Connect4.Search
 
 /-- The small board. A column takes three bits. -/
-def windowSize (m : Nat) : Size := .of (m + 3) 2
+def windowSize (m : Nat) : Size UInt64 := .of UInt64 (m + 3) 2
 
 /-- The discs of the second player, those of the first, and the free cells, before the first player's second
 move. This is `fightStart` in `Connect4/Wide.lean`: the first player has started in column `x` of the window,

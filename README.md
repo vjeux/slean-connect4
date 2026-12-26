@@ -49,7 +49,7 @@ theorem two_rows (w : Nat) : (w ≤ 16 ∧ Draw w 2) ∨ (17 ≤ w ∧ SecondWin
 ```
 
 **With three rows** only one player can possibly win: the second one if the number of columns is even, and the
-first one if it's odd. Up to ten columns it's a draw.
+first one if it's odd. Up to 11 columns it's a draw.
 
 ```lean
 theorem not_firstWins_low {w h : Nat} (h3 : h ≤ 3) (he : w * h % 2 = 0) : ¬FirstWins w h
@@ -66,30 +66,40 @@ theorem draw_halfPlane {height : Option Nat} (h : height ≠ some 0) : Draw (hal
 theorem draw_tower {w : Nat} (h : 0 < w) : Draw (tower w)
 ```
 
+**With six columns and an even number of rows** the first player can't win, however high the board is. The proof is
+short and needs no table.
+
+```lean
+theorem not_firstWins_six_columns {h : Nat} (he : h % 2 = 0) : ¬FirstWins 6 h
+```
+
 **Which of the three it is on other boards,** as far as it's proved here (`1` the first player wins, `2` the
 second player wins, `=` a draw):
 
-| rows ↓ columns → | 1 to 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 to 16 | 17 and more |
-|---|---|---|---|---|---|---|---|---|---|
-| **1** | = | = | = | = | = | = | = | = | = |
-| **2** | = | = | = | = | = | = | = | = | 2 |
-| **3** | = | = | = | = | = | = | | | |
-| **4** | = | 2 | = | 2 | 2 | 2 * | 2 * | | |
-| **5** | = | = | = | 1 | 1 * | 1 * | | | |
-| **6** | = | 2 | **1** | 2 * | | | | | |
-| **7** | = | 1 | = * | 1 * | | | | | |
-| **8** | = | 2 | 1 * | | | | | | |
-| **9** | = | 1 | | | | | | | |
-| **10 and more** | = | | | | | | | | |
+| rows ↓ columns → | 1 to 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 to 16 | 17 and more |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **1** | = | = | = | = | = | = | = | = | = | = |
+| **2** | = | = | = | = | = | = | = | = | = | 2 |
+| **3** | = | = | = | = | = | = | = * | | | |
+| **4** | = | 2 | = | 2 | 2 | 2 * | 2 * | 2 * | | |
+| **5** | = | = | = | 1 | 1 * | 1 * | 1 * | | | |
+| **6** | = | 2 | **1** | 2 * | 2 * | 1 * | | | | |
+| **7** | = | 1 | = * | 1 * | 1 * | | | | | |
+| **8** | = | 2 | 1 * | 2 * | | | | | | |
+| **9** | = | 1 | | 1 * | | | | | | |
+| **10** | = | 2 | 1 * | | | | | | | |
+| **11** | = | 1 | | | | | | | | |
+| **12** | = | 2 | | | | | | | | |
+| **13 and more** | = | | | | | | | | | |
 
 An empty cell isn't proved here. The boards with a `*` take longer, so `lake build` leaves them out.
 
 ## The pattern
 
 [John Tromp](https://tromp.github.io/c4/c4.html) and
-[Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many more
-boards, with 4 to 12 columns and 4 to 13 rows. The proofs here agree with their tables, and all together it
-looks like this:
+[Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many
+boards, with 4 to 12 columns and 4 to 13 rows. The proofs here agree with their tables, and only 7×9 is still
+missing. All together it looks like this:
 
 - **Up to five columns: a draw.** That's proved, see above.
 - **One row: a draw.** That's proved, too.
@@ -108,7 +118,7 @@ looks like this:
   rows is even, and the first player if it's odd. There's one known exception: with ten columns and six rows
   the first player wins.
 
-The last two are only what the solved boards look like. As the boards with two rows show, a pattern like that
+The last two are only what these boards look like. As the boards with two rows show, a pattern like that
 can end.
 
 ## What you have to trust
@@ -139,12 +149,15 @@ lake env lean Audit.lean
 minutes if each board gets a processor of its own, and about twenty minutes on a single one. The standard board
 alone takes 20 seconds (`lake build Boards.B7x6`). The last command prints the axioms.
 
-The boards with a `*` have to be asked for. They take 2 to 50 minutes each:
+The boards with a `*` have to be asked for:
 
 ```
 lake build Large
 lake env lean AuditLarge.lean
 ```
+
+That takes hours, and the largest boards need a lot of memory. One board at a time works, too, for example
+`lake build Large.B8x8`.
 
 ## How it works
 
@@ -159,13 +172,16 @@ positions don't have to be played to the end.
 - **Pairs.** That goes wrong in a column with an odd number of empty cells, because the last one has nothing on top
   of it. So these columns are paired up: the first disc in one of them is answered in the other. The opponent never
   gets both cells of such a pair, so a line with both of them in it is no danger.
+- **Switching.** Two columns with an odd number of empty cells can also do without a pair. Answer on top in both of
+  them until your opponent fills one, and then drop a disc into the other. From there on the two of you have swapped
+  cells in that column ([Connect4/Switch.lean](Connect4/Switch.lean)).
 - **Too late.** A line of the opponent does no harm if you have one before they can complete it.
 - **Blocking.** If you only want not to lose, it's enough to have a pair in every line the opponent could still get.
 
 [Connect4/Plan.lean](Connect4/Plan.lean) and [Connect4/Soundness.lean](Connect4/Soundness.lean) prove that this works.
 
 **A strategy** is a table of positions with an answer to each move of the opponent. For the standard board it has
-30,615 positions, and in each other one a plan takes over. As text it's 84,517 digits, each of them a column:
+27,203 positions, and in each other one a plan takes over. As text it's 76,134 digits, each of them a column:
 [strategies/7x6-first-wins.txt](strategies/7x6-first-wins.txt).
 
 **The checker** ([Connect4/Checker.lean](Connect4/Checker.lean)) goes through the table and makes sure that
@@ -173,6 +189,15 @@ every answer leads to a win, to a plan, or to another position of the table.
 [Connect4/Soundness.lean](Connect4/Soundness.lean) proves that a table which passes is a strategy that
 works. Boards are numbers there, with one bit for each cell, because that's what the kernel computes with
 quickly.
+
+**Large boards.** The largest table, for 12×4, has 9,734,107 positions. Such a table is
+in a file of its own, and many files check their share of it side by side
+([Connect4/Parts.lean](Connect4/Parts.lean)). The large strategies come from a faster search outside of this repository. That
+makes no difference for the proofs, because Lean checks every table in the same way.
+
+**Six columns.** With an even number of rows, the second player doesn't lose if they answer on top in the four outer
+columns, answer the first disc in the middle in the other middle column, and go on like that. Then every line has a disc of theirs
+in it ([Connect4/SixColumns.lean](Connect4/SixColumns.lean)). A program found these rules in 1988, see below.
 
 **All heights at once.** With up to three columns, answering on top is enough not to lose. With four and
 five, a table says what to do in the lowest `k` rows of a board with `k`, `k + 2`, `k + 4` or any such number
@@ -215,7 +240,8 @@ lake exe solve window 11 outside 5 strategies/window-11.txt
 ## What was known
 
 - James D. Allen and Victor Allis solved the standard board in 1988, independently of each other. Answering on top,
-  pairs and blocking are rules from [Allis's thesis](https://tromp.github.io/c4/connect4_thesis.pdf).
+  pairs and blocking are rules from [Allis's thesis](https://tromp.github.io/c4/connect4_thesis.pdf). So is the way not to lose on six
+  columns with an even number of rows.
 - [John Tromp](https://tromp.github.io/c4/c4.html) computed who wins on all boards with columns + rows ≤ 15,
   and on 8×8. [Christophe Steininger](https://github.com/ChristopheSteininger/c4) went on to
   columns + rows = 16 and some larger ones.
@@ -223,7 +249,8 @@ lake exe solve window 11 outside 5 strategies/window-11.txt
   positions, and 72 small diagrams that say how to play on. It's checked by a program that plays every game.
 - For boards with [five](https://github.com/wugang6812/five-column-connect-four) and
   [six](https://github.com/wugang6812/six-column-connect-four) columns and any number of rows, there are Lean proofs
-  by wugang6812, also for boards with that many columns and no top. That a line can come too late is from there. For
+  by wugang6812, also for boards with that many columns and no top. That a line can come too late is from there, and so are columns
+  that switch. For
   the standard board there's a program with a proof in Rattle by
   [raid-teyar](https://github.com/raid-teyar/connect-four-proof).
 

@@ -18,6 +18,7 @@ open Connect4
 #print axioms Endless.draw_tower
 #print axioms not_firstWins_low
 #print axioms not_secondWins_low
+#print axioms not_firstWins_six_columns
 #print axioms board_6x1
 #print axioms board_6x2
 #print axioms board_6x3
@@ -27,6 +28,9 @@ open Connect4
 #print axioms board_6x7
 #print axioms board_6x8
 #print axioms board_6x9
+#print axioms board_6x10
+#print axioms board_6x11
+#print axioms board_6x12
 #print axioms board_7x1
 #print axioms board_7x2
 #print axioms board_7x3

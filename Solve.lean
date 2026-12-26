@@ -26,10 +26,10 @@ POSITIONS is the size of the search's table, 16 bytes each (default 20000000)."
 
 /-- How to search, write a strategy and read it. -/
 structure Problem where
-  size : Size
+  size : Size UInt64
   solve : (mine opp next : UInt64) → FloatArray → FloatArray × Bool
   write : Option Nat → FloatArray → Except String (String × Nat)
-  read : Bool → String → Except String (Array Entry × Array Nat × Nat)
+  read : Bool → String → Except String (Array (Entry UInt64) × Array Nat × Nat)
 
 /-- Look for the strategy in a window. -/
 def solveWindow (m : Nat) (x : Option Nat) (c : Nat) (file : String) (size : Nat) : IO UInt32 := do
@@ -70,8 +70,8 @@ def main (args : List String) : IO UInt32 := do
       let s := Size.tall w h
       { size := s, solve := solveTall s, write := writeTall s, read := readTall w h }
     else
-      let s := Size.of w h
-      { size := s, solve := Connect4.Search.solve s win, write := write s win, read := read w h win }
+      let s := Size.of UInt64 w h
+      { size := s, solve := Connect4.Search.solve s win, write := write s win, read := read UInt64 w h win }
   let size := (rest.head?.bind String.toNat?).getD 20000000
   let t₀ ← IO.monoMsNow
   let time : IO String := return s!"{((← IO.monoMsNow) - t₀) / 1000} s"
