@@ -1,0 +1,52 @@
+import C4W7.Certs.Stage2_Mid13_W2.Data
+import C4W7.Certs.Stage2_Mid13_W2.W00
+import C4W7.Certs.Stage2_Mid13_W2.W01
+import C4W7.Certs.Stage2_Mid13_W2.W02
+import C4W7.Certs.Stage2_Mid13_W2.W03
+import C4W7.Certs.Stage2_Mid13_W2.W04
+import C4W7.Certs.Stage2_Mid13_W2.W05
+import C4W7.Certs.Stage2_Mid13_W2.W06
+import C4W7.Certs.Stage2_Mid13_W2.W07
+import C4W7.Certs.Stage2_Mid13_W2.W08
+import C4W7.Certs.Stage2_Mid13_W2.W09
+import C4W7.Certs.Stage2_Mid13_W2.W10
+import C4W7.Certs.Stage2_Mid13_W2.W11
+import C4W7.Certs.Stage2_Mid13_W2.W12
+import C4W7.Certs.Stage2_Mid13_W2.W13
+import C4W7.Certs.Stage2_Mid13_W2.W14
+import C4W7.Certs.Stage2_Mid13_W2.W15
+import C4W7.Certs.Stage2_Mid13_W2.W16
+import C4W7.Certs.Stage2_Mid13_W2.W17
+import C4W7.Certs.Stage2_Mid13_W2.W18
+import C4W7.Certs.Stage2_Mid13_W2.W19
+import C4W7.Certs.Stage2_Mid13_W2.W20
+import C4W7.Certs.Stage2_Mid13_W2.W21
+import C4W7.Certs.Stage2_Mid13_W2.W22
+import C4W7.Certs.Stage2_Mid13_W2.W23
+import C4W7.Certs.Stage2_Mid13_W2.W24
+import C4W7.Certs.Stage2_Mid13_W2.W25
+import C4W7.Certs.Stage2_Mid13_W2.W26
+import C4W7.Certs.Stage2_Mid13_W2.W27
+import C4W7.Certs.Stage2_Mid13_W2.W28
+import C4W7.Certs.Stage2_Mid13_W2.W29
+import C4W7.Certs.Stage2_Mid13_W2.W30
+import C4W7.Certs.Stage2_Mid13_W2.W31
+
+/-! Source: `偶高16起_中柱13以上_白2.c4e` | kind: `C4EB` | N=30997 | pairs=523 | A-entries=2881 | usedB=[Stage1_Aux13_W0(2),Stage1_Aux13_W1(2),Stage1_Aux13_W2(280),Stage1_OneLeft_W2(237),Stage1_OneLeft_W1(2)] -/
+namespace C4W7.Certs.Stage2_Mid13_W2
+open C4W7.PackTree C4W7.Check78Core C4W7.Check1213Core
+
+theorem all_ok : checkSubtree12 dag 11 0 stateTree proofTree = true :=
+  (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node chk_0 chk_1) (checkSubtree12_node chk_2 chk_3)) (checkSubtree12_node (checkSubtree12_node chk_4 chk_5) (checkSubtree12_node chk_6 chk_7))) (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node chk_8 chk_9) (checkSubtree12_node chk_10 chk_11)) (checkSubtree12_node (checkSubtree12_node chk_12 chk_13) (checkSubtree12_node chk_14 chk_15)))) (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node chk_16 chk_17) (checkSubtree12_node chk_18 chk_19)) (checkSubtree12_node (checkSubtree12_node chk_20 chk_21) (checkSubtree12_node chk_22 chk_23))) (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node chk_24 chk_25) (checkSubtree12_node chk_26 chk_27)) (checkSubtree12_node (checkSubtree12_node chk_28 chk_29) (checkSubtree12_node chk_30 chk_31))))) (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node chk_32 chk_33) (checkSubtree12_node chk_34 chk_35)) (checkSubtree12_node (checkSubtree12_node chk_36 chk_37) (checkSubtree12_node chk_38 chk_39))) (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node chk_40 chk_41) (checkSubtree12_node chk_42 chk_43)) (checkSubtree12_node (checkSubtree12_node chk_44 chk_45) (checkSubtree12_node chk_46 chk_47)))) (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node chk_48 chk_49) (checkSubtree12_node chk_50 chk_51)) (checkSubtree12_node (checkSubtree12_node chk_52 chk_53) (checkSubtree12_node chk_54 chk_55))) (checkSubtree12_node (checkSubtree12_node (checkSubtree12_node chk_56 chk_57) (checkSubtree12_node chk_58 chk_59)) (checkSubtree12_node (checkSubtree12_node chk_60 checkSubtree12_empty) checkSubtree12_empty)))))
+
+theorem cert_ok : check12All dag proofTree = true := by
+  unfold check12All
+  have h1 : dag.cfg.valid = true := by decide
+  have h2 : Nat.ble 1 dag.numNodes = true := by decide
+  have h3 : checkSubtree12 dag dag.stateDepth 0 dag.stateTree proofTree = true := all_ok
+  rw [h1, h2, h3]; rfl
+
+theorem only_root_ok : checkOnlyRoot12 dag root196 rootWm rootProof = true := by
+  decide +kernel
+
+end C4W7.Certs.Stage2_Mid13_W2

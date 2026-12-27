@@ -2,7 +2,8 @@
 
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
-like every board with up to six columns, every board with two rows, and boards that never end. Every board size in the
+like every board with up to six columns, every board with seven columns and an even number of rows, every board with two rows, and boards
+that never end. Every board size in the
 published tables has a proof here, and so do thirteen larger ones: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 9×10, 10×7, 11×6,
 12×5 and 13×4.
 
@@ -83,6 +84,15 @@ theorem draw_halfPlane {height : Option Nat} (h : height ≠ some 0) : Draw (hal
 theorem draw_tower {w : Nat} (h : 0 < w) : Draw (tower w)
 ```
 
+**With seven columns and an even number of rows, 6 or more, the first player wins,** however high the board is.
+
+```lean
+theorem first_wins_7_even {h : Nat} (hh : 6 ≤ h) (he : h % 2 = 0) : FirstWins 7 h
+```
+
+[wugang6812](https://github.com/wugang6812/seven-column-connect-four) proved this first, and two cases of the proof here are theirs: see below. It takes longer, so
+`lake build` leaves it out (`lake build Seven`).
+
 **With seven columns and an odd number of rows** the second player can't win, however high the board is. One strategy covers
 5, 7, 9 rows and so on: it says what to do in the lowest five rows, and above them the answer goes on top.
 
@@ -108,7 +118,7 @@ second player wins, `=` a draw):
 | **11** | = | 1 | = * | 1 * | | | | | | | |
 | **12** | = | 2 | 1 * | 2 * | | | | | | | |
 | **13** | = | 1 | = * | | | | | | | | |
-| **14, 16, 18, …** | = | 2 | | | | | | | | | |
+| **14, 16, 18, …** | = | 2 | 1 * | | | | | | | | |
 | **15, 17, 19, …** | = | 1 | | | | | | | | | |
 
 An empty cell isn't proved here. The boards with a `*` take longer, so `lake build` leaves them out.
@@ -133,10 +143,9 @@ this:
 - **Six columns:** the second player wins if the number of rows is even and at least 4, and the first player
   if it's odd and at least 7. That's proved, see above.
   [wugang6812](https://github.com/wugang6812/six-column-connect-four) proved it first.
-- **Seven columns:** the first player wins with 6, 8, 10 and 12 rows, and it's a draw with 4, 5, 7, 9, 11 and 13 rows.
-  [wugang6812](https://github.com/wugang6812/seven-column-connect-four) has proved that the first player wins with every
-  even number of rows from 6 on. With an odd number of rows the second player can't win, see above. Whether it's a draw
-  or the first player wins there is open from 15 rows on.
+- **Seven columns:** the first player wins if the number of rows is even and at least 6. That's proved, see above.
+  [wugang6812](https://github.com/wugang6812/seven-column-connect-four) proved it first. It's a draw with 4, 5, 7, 9, 11 and 13 rows.
+  With an odd number of rows the second player can't win. Whether it's a draw or the first player wins there is open from 15 rows on.
 - **Eight columns or more, four rows or more: somebody always wins.** It's the second player if the number of
   rows is even, and the first player if it's odd. There are four known exceptions: the first player also wins with ten or
   eleven columns and six rows, and with nine columns and eight or ten rows.
@@ -179,6 +188,13 @@ lake env lean AuditLarge.lean
 ```
 
 The largest boards need a lot of time and memory. One board at a time works, too, for example `lake build Large.B8x8`.
+
+And seven columns with any even number of rows:
+
+```
+lake build Seven
+lake env lean AuditSeven.lean
+```
 
 ## How it works
 
@@ -244,6 +260,16 @@ disc into one other column, and only there do they get cells that would have bee
 table with 19,539 positions for the lowest eight rows wins on six columns and 10, 12, 14 and so on rows, and one with 509,477 positions for the
 lowest eleven rows wins with 13, 15, 17 and so on.
 
+**Seven columns, an even number of rows.** The first player starts in the middle column and answers there as long as the second player stays. So the
+second player has to leave it some time, after an odd number of discs, or it gets full ([Connect4/Stack.lean](Connect4/Stack.lean)). If they leave it after 1, 3, 5, 7
+or 9 discs, one table for each number and each side wins at all heights at once, in the way above ([Seven/](Seven/)). After that the first player needs lines near the top
+of the board, and those tables know too little about the upper rows. So the last two cases come from
+[wugang6812's proof](https://github.com/wugang6812/seven-column-connect-four), whose files are in [C4W7/](C4W7/), unchanged: the second player leaves the column after 11
+discs or more, and the column is full. Their strategies know the lowest rows and the highest ones, and a block of rows between them stands for any even number of rows.
+[Seven/Borrowed.lean](Seven/Borrowed.lean) proves that a win under their rules is one under ours, and [Seven/Even.lean](Seven/Even.lean) puts everything together. Those two
+cases are the hardest ones: their 57 files written by hand have about 20,100 lines, which is well over half of the Lean written by hand in this proof. Their 18 strategies for
+them have 653,092 positions, and our tables for the other cases have 14.5 million.
+
 **All widths at once.** On a board with at most three rows all lines are horizontal, and a player can do most
 of the work in a *window* of a few neighbouring columns. Outside of it the columns go in pairs of neighbours,
 and a disc in one of them is answered in the other. So the opponent never gets two discs side by side in a
@@ -288,9 +314,10 @@ lake exe solve window 11 outside 5 strategies/window-11.txt
   [six](https://github.com/wugang6812/six-column-connect-four) columns and any number of rows, there are Lean proofs
   by wugang6812, also for boards with that many columns and no top. That a line can come too late is from there, and so are columns
   that switch. Another proof of theirs covers [seven](https://github.com/wugang6812/seven-column-connect-four) columns with
-  every even number of rows from 6 on. For the standard board there's a program with a proof in Rattle by
+  every even number of rows from 6 on, and we use a part of it here. For the standard board there's a program with a proof in Rattle by
   [raid-teyar](https://github.com/raid-teyar/connect-four-proof).
 
 ## License
 
-MIT
+MIT. The files in [C4W7/](C4W7/) are from [wugang6812](https://github.com/wugang6812/seven-column-connect-four), and their MIT license is
+[there](C4W7/LICENSE).

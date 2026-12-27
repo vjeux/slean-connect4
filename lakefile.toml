@@ -1,5 +1,5 @@
 name = "connect4"
-version = "1.13.0"
+version = "1.14.0"
 defaultTargets = ["Connect4", "Boards"]
 
 # The rules, the checker with its proof, and the results.
@@ -23,3 +23,12 @@ name = "Boards"
 # More boards, which take longer: `lake build Large`.
 [[lean_lib]]
 name = "Large"
+
+# Seven columns and any even number of rows, which takes a while, too: `lake build Seven`.
+[[lean_lib]]
+name = "Seven"
+
+# The part of that proof which comes from wugang6812.
+[[lean_lib]]
+name = "C4W7"
+globs = ["C4W7.+"]

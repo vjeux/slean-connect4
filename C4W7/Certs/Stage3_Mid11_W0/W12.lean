@@ -1,0 +1,9 @@
+import C4W7.Certs.Stage3_Mid11_W0.Data
+
+namespace C4W7.Certs.Stage3_Mid11_W0
+open C4W7.PackTree C4W7.Check78Core C4W7.Check1213Core
+
+theorem chk_12 : checkSubtree13 dag 5 12 sSub_12 pSub_12 = true := by decide +kernel
+theorem chk_76 : checkSubtree13 dag 5 76 sSub_76 pSub_76 = true := by decide +kernel
+
+end C4W7.Certs.Stage3_Mid11_W0
