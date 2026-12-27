@@ -24,6 +24,8 @@ nothing else.
 It's written and built with [slean](https://github.com/vjeux/slean), a Lean 4 toolchain in Rust. The official
 Lean 4.36.0 has checked version 1.1.0 of this repository too, but not what has come after it.
 
+If you want to go on from here, start with [what we learned](docs/notes.md) and the [programs](tools/) that found the strategies.
+
 ## What is proved
 
 **Every board has a winner, or it's a draw.** For any number of columns and rows, exactly one of these
@@ -215,7 +217,7 @@ positions don't have to be played to the end.
 - **Groups.** The strongest rule: take two or three columns and always answer inside them, whatever it takes. All moves of the
   opponent are played out there, until answering on top does the rest. If the opponent can't get their part of a line in one of the
   groups, they can't get the line ([Connect4/Duel.lean](Connect4/Duel.lean), [Connect4/Groups.lean](Connect4/Groups.lean)). The
-  first strategy for the standard board had 27,203 positions, and this rule and a search for smaller strategies have brought it down to 2,562.
+  first strategy for the standard board had 65,203 positions. Better rules, this one above all, and a search for smaller strategies have brought it down to 2,562.
 - **Steady columns.** Answering on top goes wrong when your opponent fills a column, because you have to go somewhere else then. That
   gives away the other cells of the column where you go. But it's no harm if there are columns where you never have to do that, and
   what you get there is enough. An even number of empty cells in all other columns sees to it: whenever your opponent fills one of them,
@@ -236,9 +238,9 @@ every answer leads to a win, to a plan, or to another position of the table.
 works. Boards are numbers there, with one bit for each cell, because that's what the kernel computes with
 quickly.
 
-**Large boards.** The largest table, for 13×4, has nine million positions, and those for 7×13, 12×5 and 9×10 have three to four million each. Such a table is
+**Large boards.** The largest table, for 13×4, has nine million positions, and those for 7×13, 12×5 and 9×10 have about three to four million each. Such a table is
 in a file of its own, and many files check their share of it side by side
-([Connect4/Parts.lean](Connect4/Parts.lean)). The large strategies come from a faster search outside of this repository. That
+([Connect4/Parts.lean](Connect4/Parts.lean)). The large strategies come from faster programs in C++, which are in [tools/](tools/). That
 makes no difference for the proofs, because Lean checks every table in the same way.
 
 **Six columns.** With an even number of rows the second player wins, but not to lose is much easier: they answer on top in the four outer
@@ -250,14 +252,14 @@ five, a table says what to do in the lowest `k` rows of a board with `k`, `k + 2
 of rows, and above them the answer goes on top again. There's one thing to know about the upper part of a
 column: whether an odd number of cells is left in it. Then the opponent can take the last one, and the
 answer has to go into another column. [Connect4/TallChecker.lean](Connect4/TallChecker.lean) proves that a
-table which passes keeps its player from losing on all these boards. The largest one has 160,330 positions,
+table which passes keeps its player from losing on all these boards. The largest one has 139,135 positions,
 and it's for the second player on five columns and 9, 11, 13 and so on rows.
 
 For a win you also need a line of four on every one of these boards. Either it's in the lowest `k` rows, or it's in the top row: if
 your opponent can't fill any of four neighbouring columns, you get the last cell of all four
 ([Connect4/TallWins.lean](Connect4/TallWins.lean)). And when your opponent fills a column, you give away as little as possible: you drop a
 disc into one other column, and only there do they get cells that would have been yours ([Connect4/Turns.lean](Connect4/Turns.lean)). With that, one
-table with 19,539 positions for the lowest eight rows wins on six columns and 10, 12, 14 and so on rows, and one with 509,477 positions for the
+table with 19,539 positions for the lowest eight rows wins on six columns and 10, 12, 14 and so on rows, and one with 493,678 positions for the
 lowest eleven rows wins with 13, 15, 17 and so on.
 
 **Seven columns, an even number of rows.** The first player starts in the middle column and answers there as long as the second player stays. So the
@@ -299,6 +301,10 @@ lake exe solve 7 6 first win strategies/7x6-first-wins.txt
 lake exe solve 5 9up second draw strategies/5x9up-second-draws.txt
 lake exe solve window 11 outside 5 strategies/window-11.txt
 ```
+
+**Larger boards** need more speed. [tools/](tools/) has the programs behind the large strategies: a parallel search in C++, one that makes strategies smaller, and one that looks for
+strategies for all heights at once, with instructions. No proof depends on them. [docs/notes.md](docs/notes.md) says what we learned on the way: which ideas worked and which
+didn't, how long the searches took, and what's still open.
 
 ## What was known
 
