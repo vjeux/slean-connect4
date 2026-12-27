@@ -3,9 +3,13 @@
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
 like every board with up to six columns, every board with two rows, and boards that never end. Every board size in the
-published tables has a proof here, and so do eleven larger ones: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 10×7, 11×6 and 12×5.
+published tables has a proof here, and so do twelve larger ones: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 10×7, 11×6, 12×5
+and 13×4.
 
-![Who wins on each board size, from 4 to 12 columns and 4 to 12 rows](assets/boards.png)
+![Who wins on each board size, from 4 to 13 columns and 4 to 13 rows, and how many positions the strategy has](assets/boards.png)
+
+The number in a disc says how many positions the winner's strategy has, or both players' strategies together if it's a draw.
+A white ring marks a board that, as far as we know, nobody had solved before.
 
 ```lean
 /-- The board you can buy, seven columns and six rows: the first player wins. -/
@@ -89,23 +93,23 @@ theorem not_secondWins_odd {w h : Nat} (hw : w = 6 ∨ w = 7) (ho : h % 2 = 1) :
 **Which of the three it is on other boards,** as far as it's proved here (`1` the first player wins, `2` the
 second player wins, `=` a draw):
 
-| rows ↓ columns → | 1 to 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 to 16 | 17 and more |
-|---|---|---|---|---|---|---|---|---|---|---|
-| **1** | = | = | = | = | = | = | = | = | = | = |
-| **2** | = | = | = | = | = | = | = | = | = | 2 |
-| **3** | = | = | = | = | = | = | = * | = * | | |
-| **4** | = | 2 | = | 2 | 2 | 2 * | 2 * | 2 * | | |
-| **5** | = | = | = | 1 | 1 * | 1 * | 1 * | 1 * | | |
-| **6** | = | 2 | **1** | 2 * | 2 * | 1 * | 1 * | | | |
-| **7** | = | 1 | = * | 1 * | 1 * | 1 * | | | | |
-| **8** | = | 2 | 1 * | 2 * | 1 * | | | | | |
-| **9** | = | 1 | = * | 1 * | 1 * | | | | | |
-| **10** | = | 2 | 1 * | 2 * | | | | | | |
-| **11** | = | 1 | = * | 1 * | | | | | | |
-| **12** | = | 2 | 1 * | 2 * | | | | | | |
-| **13** | = | 1 | = * | | | | | | | |
-| **14, 16, 18, …** | = | 2 | | | | | | | | |
-| **15, 17, 19, …** | = | 1 | | | | | | | | |
+| rows ↓ columns → | 1 to 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 to 16 | 17 and more |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **1** | = | = | = | = | = | = | = | = | = | = | = |
+| **2** | = | = | = | = | = | = | = | = | = | = | 2 |
+| **3** | = | = | = | = | = | = | = * | = * | | | |
+| **4** | = | 2 | = | 2 | 2 | 2 * | 2 * | 2 * | 2 * | | |
+| **5** | = | = | = | 1 | 1 * | 1 * | 1 * | 1 * | | | |
+| **6** | = | 2 | **1** | 2 * | 2 * | 1 * | 1 * | | | | |
+| **7** | = | 1 | = * | 1 * | 1 * | 1 * | | | | | |
+| **8** | = | 2 | 1 * | 2 * | 1 * | | | | | | |
+| **9** | = | 1 | = * | 1 * | 1 * | | | | | | |
+| **10** | = | 2 | 1 * | 2 * | | | | | | | |
+| **11** | = | 1 | = * | 1 * | | | | | | | |
+| **12** | = | 2 | 1 * | 2 * | | | | | | | |
+| **13** | = | 1 | = * | | | | | | | | |
+| **14, 16, 18, …** | = | 2 | | | | | | | | | |
+| **15, 17, 19, …** | = | 1 | | | | | | | | | |
 
 An empty cell isn't proved here. The boards with a `*` take longer, so `lake build` leaves them out.
 
@@ -113,8 +117,8 @@ An empty cell isn't proved here. The boards with a `*` take longer, so `lake bui
 
 [John Tromp](https://tromp.github.io/c4/c4.html) and
 [Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many
-boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Eleven boards here are
-larger than those in the tables: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 10×7, 11×6 and 12×5. All together it looks like this:
+boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Twelve boards here are
+larger than those in the tables: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 10×7, 11×6, 12×5 and 13×4. All together it looks like this:
 
 - **Up to five columns: a draw.** That's proved, see above.
 - **One row: a draw.** That's proved, too.
@@ -215,7 +219,7 @@ every answer leads to a win, to a plan, or to another position of the table.
 works. Boards are numbers there, with one bit for each cell, because that's what the kernel computes with
 quickly.
 
-**Large boards.** The largest tables, for 12×5 and 7×13, have more than four million positions each. Such a table is
+**Large boards.** The largest table, for 13×4, has twelve million positions, and those for 7×13 and 12×5 have almost four million each. Such a table is
 in a file of its own, and many files check their share of it side by side
 ([Connect4/Parts.lean](Connect4/Parts.lean)). The large strategies come from a faster search outside of this repository. That
 makes no difference for the proofs, because Lean checks every table in the same way.

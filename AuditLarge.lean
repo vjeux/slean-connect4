@@ -34,3 +34,4 @@ open Connect4
 #print axioms board_12x3
 #print axioms board_12x4
 #print axioms board_12x5
+#print axioms board_13x4
