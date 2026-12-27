@@ -6,7 +6,7 @@ like every board with up to six columns, every board with two rows, and boards t
 published tables has a proof here, and so do twelve larger ones: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 10×7, 11×6, 12×5
 and 13×4.
 
-![Who wins on each board size, from 4 to 13 columns and 4 to 13 rows, and how many positions the strategy has](assets/boards.png)
+![Who wins on each board size, from 4 to 12 columns and 4 to 12 rows, and how many positions the strategy has](assets/boards.png)
 
 The number in a disc says how many positions the winner's strategy has, or both players' strategies together if it's a draw.
 A white ring marks a board that, as far as we know, nobody had solved before.
