@@ -1,4 +1,4 @@
-// An experiment, and nothing here has been checked by Lean: all heights at once, with exact rows at the bottom and at the top of the board. See docs/notes.md.
+// An experiment, and nothing here has been checked by Lean: all heights at once, with exact rows at the bottom and at the top of the board. See "Exact rows at the bottom and at the top" in the README of the repository.
 //
 //   two-ended W K T POSITION THREADS GB SECONDS
 //

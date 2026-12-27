@@ -15,7 +15,7 @@ For a small board you don't need any of this: `lake exe solve` and `by connect4`
 | `heights/check-two-ended` | compares that experiment with real boards | an experiment |
 | `common/fit` | learns first guesses from solved positions | finished |
 
-[docs/notes.md](../docs/notes.md) says what worked, what didn't, and what's still open.
+The [README of the repository](../README.md#what-we-learned) says what worked, what didn't, and what's still open.
 
 ## Build
 
