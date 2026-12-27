@@ -6,10 +6,13 @@ import Connect4.Checker
 import Connect4.Plan
 import Connect4.Lines
 import Connect4.Steady
+import Connect4.Turns
 import Connect4.Soundness
 import Connect4.Safe
 import Connect4.Tall
 import Connect4.TallChecker
+import Connect4.Towers
+import Connect4.TallWins
 import Connect4.Wide
 import Connect4.OneRow
 import Connect4.Low

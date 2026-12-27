@@ -3,8 +3,8 @@
 The rules of Connect Four in [Lean 4](https://lean-lang.org), and proofs of who wins when both players
 play as well as they can: for the board you can buy, for many others, and for whole families of boards at once,
 like every board with up to six columns, every board with two rows, and boards that never end. Every board size in the
-published tables has a proof here, and so do twelve larger ones: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 10×7, 11×6, 12×5
-and 13×4.
+published tables has a proof here, and so do thirteen larger ones: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 9×10, 10×7, 11×6,
+12×5 and 13×4.
 
 ![Who wins on each board size, from 4 to 12 columns and 4 to 12 rows, and how many positions the strategy has](assets/boards.png)
 
@@ -104,7 +104,7 @@ second player wins, `=` a draw):
 | **7** | = | 1 | = * | 1 * | 1 * | 1 * | | | | | |
 | **8** | = | 2 | 1 * | 2 * | 1 * | | | | | | |
 | **9** | = | 1 | = * | 1 * | 1 * | | | | | | |
-| **10** | = | 2 | 1 * | 2 * | | | | | | | |
+| **10** | = | 2 | 1 * | 2 * | 1 * | | | | | | |
 | **11** | = | 1 | = * | 1 * | | | | | | | |
 | **12** | = | 2 | 1 * | 2 * | | | | | | | |
 | **13** | = | 1 | = * | | | | | | | | |
@@ -117,8 +117,9 @@ An empty cell isn't proved here. The boards with a `*` take longer, so `lake bui
 
 [John Tromp](https://tromp.github.io/c4/c4.html) and
 [Christophe Steininger](https://github.com/ChristopheSteininger/c4) have computed who wins on many
-boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Twelve boards here are
-larger than those in the tables: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 10×7, 11×6, 12×5 and 13×4. All together it looks like this:
+boards, with 4 to 12 columns and 4 to 13 rows. Each board in their tables has a proof here, with the same result. Thirteen boards here are
+larger than those in the tables: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8, 9×9, 9×10, 10×7, 11×6, 12×5 and 13×4. All together it looks like
+this:
 
 - **Up to five columns: a draw.** That's proved, see above.
 - **One row: a draw.** That's proved, too.
@@ -137,8 +138,8 @@ larger than those in the tables: 7×11, 7×12, 7×13, 8×10, 8×11, 8×12, 9×8,
   even number of rows from 6 on. With an odd number of rows the second player can't win, see above. Whether it's a draw
   or the first player wins there is open from 15 rows on.
 - **Eight columns or more, four rows or more: somebody always wins.** It's the second player if the number of
-  rows is even, and the first player if it's odd. There are three known exceptions: the first player also wins with ten or
-  eleven columns and six rows, and with nine columns and eight rows.
+  rows is even, and the first player if it's odd. There are four known exceptions: the first player also wins with ten or
+  eleven columns and six rows, and with nine columns and eight or ten rows.
 
 With eight columns or more, and with an odd number of rows on seven, that's only what these boards look like. As the
 boards with two rows show, a pattern like that can end.
@@ -198,7 +199,7 @@ positions don't have to be played to the end.
 - **Groups.** The strongest rule: take two or three columns and always answer inside them, whatever it takes. All moves of the
   opponent are played out there, until answering on top does the rest. If the opponent can't get their part of a line in one of the
   groups, they can't get the line ([Connect4/Duel.lean](Connect4/Duel.lean), [Connect4/Groups.lean](Connect4/Groups.lean)). The
-  first strategy for the standard board had 27,203 positions, and this rule and a search for smaller strategies have brought it down to 2,629.
+  first strategy for the standard board had 27,203 positions, and this rule and a search for smaller strategies have brought it down to 2,562.
 - **Steady columns.** Answering on top goes wrong when your opponent fills a column, because you have to go somewhere else then. That
   gives away the other cells of the column where you go. But it's no harm if there are columns where you never have to do that, and
   what you get there is enough. An even number of empty cells in all other columns sees to it: whenever your opponent fills one of them,
@@ -209,7 +210,7 @@ positions don't have to be played to the end.
 [Connect4/Plan.lean](Connect4/Plan.lean) and [Connect4/Soundness.lean](Connect4/Soundness.lean) prove that this works.
 
 **A strategy** is a table of positions with an answer to each move of the opponent. For the standard board it has
-2,629 positions, and in each other one a plan takes over. As text it's 40,664 characters: a digit is the column of an answer, and a
+2,562 positions, and in each other one a plan takes over. As text it's 40,286 characters: a digit is the column of an answer, and a
 capital letter is an answer after which a plan with groups takes over, followed by the groups
 ([strategies/7x6-first-wins.txt](strategies/7x6-first-wins.txt), and [Search/Strategy.lean](Search/Strategy.lean) explains the format).
 
@@ -219,7 +220,7 @@ every answer leads to a win, to a plan, or to another position of the table.
 works. Boards are numbers there, with one bit for each cell, because that's what the kernel computes with
 quickly.
 
-**Large boards.** The largest table, for 13×4, has twelve million positions, and those for 7×13 and 12×5 have almost four million each. Such a table is
+**Large boards.** The largest table, for 13×4, has nine million positions, and those for 7×13, 12×5 and 9×10 have three to four million each. Such a table is
 in a file of its own, and many files check their share of it side by side
 ([Connect4/Parts.lean](Connect4/Parts.lean)). The large strategies come from a faster search outside of this repository. That
 makes no difference for the proofs, because Lean checks every table in the same way.
@@ -238,8 +239,10 @@ and it's for the second player on five columns and 9, 11, 13 and so on rows.
 
 For a win you also need a line of four on every one of these boards. Either it's in the lowest `k` rows, or it's in the top row: if
 your opponent can't fill any of four neighbouring columns, you get the last cell of all four
-([Connect4/TallWins.lean](Connect4/TallWins.lean)). With that, one table with 23,712 positions for the lowest eight rows wins on six columns
-and 10, 12, 14 and so on rows, and one with 717,341 positions for the lowest eleven rows wins with 13, 15, 17 and so on.
+([Connect4/TallWins.lean](Connect4/TallWins.lean)). And when your opponent fills a column, you give away as little as possible: you drop a
+disc into one other column, and only there do they get cells that would have been yours ([Connect4/Turns.lean](Connect4/Turns.lean)). With that, one
+table with 19,539 positions for the lowest eight rows wins on six columns and 10, 12, 14 and so on rows, and one with 509,477 positions for the
+lowest eleven rows wins with 13, 15, 17 and so on.
 
 **All widths at once.** On a board with at most three rows all lines are horizontal, and a player can do most
 of the work in a *window* of a few neighbouring columns. Outside of it the columns go in pairs of neighbours,

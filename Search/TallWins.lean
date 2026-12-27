@@ -16,27 +16,21 @@ namespace Connect4.Search
 
 variable {U : Type} [Word U]
 
-/-- The cells above row `k` that the opponent may have: see `aboveTall` in `Connect4/TallWins.lean`. -/
+/-- The cells above row `k` that the opponent may have: see `aboveTall` in `Connect4/Towers.lean`. -/
 @[inline] def aboveTall (s : Size U) (mine opp : U) : U :=
   let a := mine &&& s.top
   let b := opp &&& s.top
   (a <<< (1 : UInt64)) ||| (a <<< (3 : UInt64)) ||| (b <<< (2 : UInt64)) ||| (b <<< (3 : UInt64))
 
-/-- Does `p` have a line at the end, and the opponent none, if `p` answers on top in the steady columns `A`? `low` has the cells that the
-opponent gets below row `k + 3`. -/
-@[specialize] def steadyIn (s : Size U) (mine opp next low A : U) : Bool :=
-  let low := low &&& A
-  let room := next &&& s.board
-  let row := s.top <<< (1 : UInt64)
-  let all := s.board ||| row ||| (row <<< (1 : UInt64)) ||| (row <<< (2 : UInt64))
-  let free := all ^^^ (mine ||| opp)
-  let free := free ^^^ (free &&& ((opp &&& s.top) <<< (1 : UInt64)))
-  let theirs := opp ||| low ||| aboveTall s mine opp ||| (free ^^^ (free &&& A))
-  let loose := (opp ||| room) ^^^ ((opp ||| room) &&& (mine <<< (1 : UInt64)))
-  (four s ((mine ||| (low <<< (1 : UInt64))) &&& s.board) || hit (s.h' + 1) ((low ||| (next &&& A)) &&& row)) && !crosses s theirs loose
+/-- The columns in `N` have an odd number of empty cells. When the opponent has filled one of them, `p` moves in another one, and there the opponent may get any
+cell of `free` from then on: see `turnsTall` in `Connect4/Towers.lean`. `fills` has the columns that the opponent can fill. -/
+@[specialize] partial def turnsTall (s : Size U) (fills : Nat) (loose free : U) (N : Nat) (theirs : U) : Bool :=
+  let column (c : Nat) : U := s.wide <<< (c * (s.h + 1)).toUInt64
+  !crosses s theirs loose && (List.range s.w).all fun a => !((N &&& fills).testBit a) || (List.range s.w).any fun f =>
+    (N ^^^ (1 <<< a)).testBit f && turnsTall s fills loose free ((N ^^^ (1 <<< a)) ^^^ (1 <<< f)) (theirs ||| (free &&& column f))
 
-/-- The steady columns with which `p` wins by answering on top, one bit for each, if there are any that will do: see `steadyTall` in
-`Connect4/TallWins.lean`. First come all columns that the opponent can't fill, then all but one with an odd number of empty cells. -/
+/-- The columns where `p` always answers on top, with which it wins that way, one bit for each, if there are any that will do: see `steadyTall` in
+`Connect4/Towers.lean`. First come all columns that the opponent can't fill, then all but one with an odd number of empty cells, then all but some of these. -/
 @[specialize] def steadyTall (s : Size U) (mine opp next : U) : Option Nat := Id.run do
   let row := s.top <<< (1 : UInt64)
   let upTo := s.board ||| row
@@ -49,22 +43,36 @@ opponent gets below row `k + 3`. -/
   while line != 0 do
     stripes := stripes ||| line
     line := (line >>> (2 : UInt64)) &&& upTo
+  let theirs := opp ||| low ||| aboveTall s mine opp
+  let loose := (opp ||| room) ^^^ ((opp ||| room) &&& (mine <<< (1 : UInt64)))
+  if crosses s theirs loose then return none
   let odd := next &&& stripes
   let last := (low ||| next) &&& (row <<< (1 : UInt64))
-  let mut A : U := 0
-  let mut set := 0
-  let mut out := 0
+  let mut all : U := 0
+  let mut fills := 0
+  let mut odds := 0
   for c in [0:s.w] do
-    if last &&& column c == 0 then
-      A := A ||| column c
-      set := set + 2 ^ c
-    else if odd &&& column c != 0 then out := out + 1
-  if out % 2 == 0 then
-    if steadyIn s mine opp next low A then return some set
-  else
-    for c in [0:s.w] do
-      if last &&& column c == 0 && odd &&& column c != 0 then
-        if steadyIn s mine opp next low (A ^^^ column c) then return some (set - 2 ^ c)
+    all := all ||| column c
+    if last &&& column c != 0 then fills := fills + 2 ^ c
+    if odd &&& column c != 0 then odds := odds + 2 ^ c
+  let free := (s.board ||| row ||| (row <<< (1 : UInt64)) ||| (row <<< (2 : UInt64))) ^^^ (mine ||| opp)
+  let free := free ^^^ (free &&& ((opp &&& s.top) <<< (1 : UInt64)))
+  -- `p` gets a line, and the opponent none, if the columns `out` aren't among those where `p` always answers on top
+  let good (out : Nat) : Bool := Id.run do
+    let mut A : U := 0
+    for c in [0:s.w] do if !(fills ||| out).testBit c then A := A ||| column c
+    let l := low &&& A
+    if !(four s ((mine ||| (l <<< (1 : UInt64))) &&& s.board) || hit (s.h' + 1) ((l ||| (next &&& A)) &&& row)) then return false
+    turnsTall s fills loose free (odds &&& (fills ||| out)) theirs
+  let steady := 2 ^ s.w - 1 - fills
+  let both := odds &&& steady
+  let count (x : Nat) : Nat := (List.range s.w).foldl (fun n c => if x.testBit c then n + 1 else n) 0
+  let must := count (odds &&& fills)
+  for n in [0:must + 1] do
+    if (n + must) % 2 == 0 then
+      for out in [0:both + 1] do
+        if out &&& both == out && count out == n then
+          if good out then return some (steady - out)
   return none
 
 /-- What kind of position this is, for the checker: `c + 2` if it's enough to answer on top, with the steady columns `c`, `0` if it's in the

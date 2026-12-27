@@ -94,6 +94,8 @@ def Goal.prove (g : Goal) (file : Option String) : MetaM (Expr × Expr × Expr �
 column of the first disc, the table, a proof that it has the start of the game, and a proof that all its entries are good. -/
 def proveTallWins (w K : Nat) (first : Bool) (file : String) : MetaM (Nat × Expr × Expr × Expr × Expr) := do
   if K < 3 then throwError "the board is too low"
+  -- reading a large strategy doesn't count for Lean's time limit
+  let heartbeats ← IO.getNumHeartbeats
   let k := K - 2
   let text ← Goal.getStrategy { w, h := k, up := true, first, win := true } file
   let (es, replies, column) ← match readTallWinsAny w k first text with
@@ -103,10 +105,12 @@ def proveTallWins (w K : Nat) (first : Bool) (file : String) : MetaM (Nat × Exp
   let w' := mkRawNatLit w
   let k' := mkRawNatLit k
   let H := mkRawNatLit (k + 3)
-  return (k, c, ← proveTable (if first then `first else `second) (w * (k + 4)) es replies
+  let proof ← proveTable (if first then `first else `second) (w * (k + 4)) es replies
     (fun table => if first then mkAppN (.const ``Table.firstTall []) #[w', k', H, c, table]
       else mkAppN (.const ``Table.secondTall []) #[w', H, table])
-    (fun table => mkAppN (.const ``Table.goodWin []) #[w', k', H, table]))
+    (fun table => mkAppN (.const ``Table.goodWin []) #[w', k', H, table])
+  IO.setNumHeartbeats heartbeats
+  return (k, c, proof)
 
 /-- Prove `Fight m x c` with a strategy from a file, or by looking for one. The result is the width of the
 small board, the number of bits of a reply, the table and the proofs. -/

@@ -23,6 +23,7 @@ open Connect4
 #print axioms board_9x7
 #print axioms board_9x8
 #print axioms board_9x9
+#print axioms board_9x10
 #print axioms board_10x4
 #print axioms board_10x5
 #print axioms board_10x6

@@ -1,4 +1,5 @@
 import Boards.Small
+import Boards.FourFive
 import Boards.Narrow
 import Boards.Heights
 import Boards.SixColumns
